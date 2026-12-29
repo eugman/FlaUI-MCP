@@ -132,7 +132,7 @@ public partial class ScreenshotTool
         capture = null;
         var handle = request.Handle!;
         shot.TargetHwnd = _sessionManager.GetWindowHwnd(handle);
-        if (WindowIsGone(shot.TargetHwnd))
+        if (shot.TargetHwnd == 0 || WindowIsGone(shot.TargetHwnd))
         {
             return ErrorResult(ClosedWindowMessage(handle));
         }
@@ -152,11 +152,14 @@ public partial class ScreenshotTool
         if (request.StrictNative)
         {
             var identity = _sessionManager.GetInputTarget(handle);
+            shot.Identity = identity;
             if (identity.Hwnd != shot.TargetHwnd)
             {
                 return ErrorResult(ClosedWindowMessage(handle));
             }
-            if (!NativeWindowCapture.TryCaptureHwnd(shot.TargetHwnd, out var image, out var reason))
+            if (
+                !NativeWindowCapture.TryCaptureHwnd(shot.TargetHwnd, out var image, out var reason, requireDetail: true)
+            )
             {
                 return ErrorResult($"Native capture failed: {reason}. Screen-pixel fallback is disabled.");
             }

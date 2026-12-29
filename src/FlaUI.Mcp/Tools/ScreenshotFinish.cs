@@ -17,6 +17,11 @@ public partial class ScreenshotTool
 
     private McpToolResult Finish(ShotRequest request, Shot shot, byte[] bytes)
     {
+        shot.CapturedUtc = DateTimeOffset.UtcNow;
+        if (request.IncludeMetadata || request.LocateRefs.Length > 0)
+        {
+            shot.Desktop = DesktopMembership.Read(shot.TargetHwnd);
+        }
         var judgement = Judge(request, shot);
         if (judgement.Verdict.Refusal is { } refusal)
         {
@@ -202,9 +207,13 @@ public partial class ScreenshotTool
         var metadata = new
         {
             method = shot.Method,
-            capturedUtc = DateTimeOffset.UtcNow,
+            capturedUtc = shot.CapturedUtc,
+            processId = shot.Identity?.ProcessId,
+            processStartedTicks = shot.Identity?.StartedTicks,
+            identityChecked = shot.Identity != null,
+            visualVerification = "pending-review",
             targetHandle = request.Handle,
-            desktop = DesktopMembership.Read(shot.TargetHwnd),
+            desktop = shot.Desktop,
             nativeCapture = shot.Method == "native-window",
             sourceBounds = shot.SourceBounds is { } b
                 ? new

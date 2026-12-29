@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Text.Json;
 using FlaUI.Mcp.Core;
 using FlaUI.Mcp.Tools;
@@ -29,17 +30,65 @@ public sealed class QuietTests
     public async Task RefusesBeforeDispatchAndAcceptsTheNextIndependentRead(string name, string args)
     {
         var registry = new ToolRegistry();
-        using var sessions = new SessionManager(null, ProcessPolicy.AllowAll);
-        registry.RegisterTool(new SnapshotTool(sessions, new ElementRegistry()));
+        var calls = new List<string>();
+        registry.RegisterTool(new RecordingTool("windows_screenshot", calls));
+        registry.RegisterTool(new RecordingTool("windows_launch", calls));
         registry.RestrictToInspection();
         var blocked = await registry.ExecuteToolAsync(name, JsonSerializer.Deserialize<JsonElement>(args));
         Assert.True(blocked.IsError);
         Assert.Contains("quiet mode", blocked.Content.Single().Text);
+        Assert.Empty(calls);
+        Assert.Equal("windows_screenshot", Assert.Single(registry.GetToolDefinitions()).Name);
         var next = await registry.ExecuteToolAsync(
-            "windows_snapshot",
-            JsonSerializer.SerializeToElement(new { handle = "w1", maxDepth = 65 })
+            "windows_screenshot",
+            JsonSerializer.SerializeToElement(ScreenshotTool.QuietWindow("w1", "proof.png"))
         );
-        Assert.Contains("maxDepth", next.Content.Single().Text);
+        Assert.False(next.IsError == true);
+        Assert.Equal("windows_screenshot", Assert.Single(calls));
+    }
+
+    private sealed class RecordingTool(string name, List<string> calls) : ToolBase
+    {
+        public override string Name => name;
+        public override string Description => "Record dispatch";
+        public override object InputSchema => new { };
+
+        public override Task<McpToolResult> ExecuteAsync(JsonElement? arguments)
+        {
+            calls.Add(name);
+            return Task.FromResult(TextResult("observed"));
+        }
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("0")]
+    [InlineData("65")]
+    [InlineData("2.5")]
+    [InlineData("999999999999999999")]
+    [InlineData("\"10\"")]
+    public async Task MalformedDepthIsRejectedBeforeResolvingAWindow(string value)
+    {
+        using var sessions = new SessionManager(null, ProcessPolicy.AllowAll);
+        var tool = new SnapshotTool(sessions, new ElementRegistry());
+        var result = await tool.ExecuteAsync(JsonSerializer.Deserialize<JsonElement>("{\"maxDepth\":" + value + "}"));
+        Assert.True(result.IsError);
+        Assert.Contains("maxDepth", result.Content.Single().Text);
+    }
+
+    [Fact]
+    public void StrictCaptureRequiresMoreThanUniformOrSparsePixels()
+    {
+        using var bitmap = new Bitmap(32, 32);
+        using var graphics = Graphics.FromImage(bitmap);
+        graphics.Clear(Color.White);
+        Assert.False(NativeWindowCapture.HasDetail(bitmap));
+        graphics.Clear(Color.Black);
+        Assert.False(NativeWindowCapture.HasDetail(bitmap));
+        bitmap.SetPixel(3, 3, Color.White);
+        Assert.False(NativeWindowCapture.HasDetail(bitmap));
+        graphics.FillRectangle(Brushes.Blue, 5, 5, 15, 15);
+        Assert.True(NativeWindowCapture.HasDetail(bitmap));
     }
 
     [Fact]
