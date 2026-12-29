@@ -26,6 +26,7 @@ $current = [Diagnostics.Process]::GetCurrentProcess().SessionId
     SessionId = $current
     Enabled = if ($known) { $enabled }
     QueryError = if (-not $known) { $errorCode }
+    ChildQuerySucceeded = $found
     ChildSessionId = if ($found -and $childId -ne [uint32]::MaxValue) { $childId }
     RdpControlRegistered = $null -ne [type]::GetTypeFromProgID('MsTscAx.MsTscAx')
 }

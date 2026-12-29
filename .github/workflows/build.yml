@@ -53,3 +53,10 @@ jobs:
     - name: Push build
       if: github.event_name == 'push'
       run: dotnet build src/FlaUI.Mcp/FlaUI.Mcp.csproj -c Release -p:IncludeLocalRecipes=false
+    - name: Package and test the worker offline
+      if: github.event_name != 'push'
+      shell: pwsh
+      run: |
+        $package = Join-Path $env:RUNNER_TEMP "worker-$([guid]::NewGuid())"
+        ./scripts/package-worker.ps1 -Destination $package
+        ./scripts/test-worker-offline.ps1 -Package $package

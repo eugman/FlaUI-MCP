@@ -1,0 +1,28 @@
+name: Review upstream changes
+on:
+  schedule:
+    - cron: '27 13 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: ./scripts/test-review-upstream.ps1
+      - shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./scripts/review-upstream.ps1 -OutputPath upstream.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upstream-review
+          path: upstream.md
+          if-no-files-found: error
