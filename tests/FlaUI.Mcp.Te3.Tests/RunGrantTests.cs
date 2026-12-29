@@ -100,13 +100,49 @@ public sealed class RunGrantTests : IDisposable
     }
 
     [Fact]
-    public void TheRunCommandBeginsTheRunsGrantAndPassesItToEveryRecipe()
+    public async Task OneActiveGrantCoversAllRecipesAndRepetitions()
     {
-        var program = File.ReadAllText(Path.Combine(DirectInputJournalTests.Sources(), "Program.cs"));
+        var grant = new Te3Interaction(() => 0);
+        var calls = new List<string>();
+        Recipe Make(string name) => new(name, "page", false, _ => Task.CompletedTask);
+        var status = await RunGrant.ExecuteBatch(
+            grant,
+            [Make("alpha"), Make("beta")],
+            2,
+            false,
+            (recipe, interaction) =>
+            {
+                Assert.Same(grant, interaction);
+                interaction.Require();
+                calls.Add(recipe.Id);
+                return Task.FromResult(new RunManifest { Passed = true });
+            }
+        );
+        Assert.Equal(0, status);
+        Assert.Equal(["alpha", "alpha", "beta", "beta"], calls);
+    }
 
-        Assert.Contains("new Te3Interaction()", program);
-        Assert.Contains("RunGrant.Begin(", program);
-        Assert.Matches(@"RunExecutor\.Execute\(\s*config,\s*recipe,\s*interaction,", program);
+    [Fact]
+    public async Task RevocationStopsTheNextRepetition()
+    {
+        var count = 0;
+        var grant = new Te3Interaction(() => 0);
+        var recipe = new Recipe("a", "page", false, _ => Task.CompletedTask);
+        await Assert.ThrowsAnyAsync<FlaUI.Mcp.Core.AutomationRefusal>(() =>
+            RunGrant.ExecuteBatch(
+                grant,
+                [recipe],
+                2,
+                true,
+                (_, interaction) =>
+                {
+                    count++;
+                    interaction.End();
+                    return Task.FromResult(new RunManifest { Passed = true });
+                }
+            )
+        );
+        Assert.Equal(1, count);
     }
 
     [Fact]

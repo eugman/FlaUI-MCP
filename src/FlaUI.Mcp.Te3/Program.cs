@@ -164,11 +164,12 @@ public static class RunnerCommands
                 using var runnerGate = RunExecutor.AcquireRunnerLock();
                 DpiUtility.EnablePerMonitorV2();
                 // The operator's command approves these recipes; their own keyboard or mouse input revokes it.
-                using var interaction = RunGrant.Begin(new Te3Interaction(), recipes.Select(r => r.Id));
-                var failed = false;
-                foreach (var recipe in recipes)
-                {
-                    for (var n = 0; n < (options.Repeat ?? config.Repeat); n++)
+                return await RunGrant.ExecuteBatch(
+                    new Te3Interaction(),
+                    recipes.ToArray(),
+                    options.Repeat ?? config.Repeat,
+                    options.Continue,
+                    async (recipe, interaction) =>
                     {
                         var result = await RunExecutor.Execute(
                             config,
@@ -189,21 +190,9 @@ public static class RunnerCommands
                                 }
                             )
                         );
-                        if (result.Manifest.Passed)
-                        {
-                            continue;
-                        }
-
-                        failed = true;
-                        // A failed recipe can be skipped; a desktop that was not restored cannot.
-                        if (!options.Continue || !RunOptions.SafeToContinue(result.Manifest))
-                        {
-                            return 1;
-                        }
+                        return result.Manifest;
                     }
-                }
-
-                return failed ? 1 : 0;
+                );
             }
             finally
             {
