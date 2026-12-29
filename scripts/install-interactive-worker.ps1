@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][ValidateRange(1,65535)][int]$Session,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ManifestHash,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$InspectionProcess,
+    [ValidateSet('remote','rdp')][string]$Mode='remote',
     [switch]$SetupApproved
 )
 $ErrorActionPreference = 'Stop'
@@ -36,12 +37,22 @@ if ($expected.Count) { throw 'Missing package files.' }
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $exe = Join-Path $root 'Worker\Worker.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Missing worker' }
-& $exe probe remote eugene-gaming $Session
-if ($LASTEXITCODE) { throw 'Console is disconnected or unavailable. No task registered.' }
+$Mode = $Mode.ToLowerInvariant()
+& $exe probe $Mode eugene-gaming $Session
+if ($LASTEXITCODE) { throw 'Session is disconnected or unavailable. No task registered.' }
 $name = "FlaUI-Fixture-$Session"
 if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) { throw 'Existing task left untouched.' }
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-$action = New-ScheduledTaskAction -Execute $exe -Argument "serve remote eugene-gaming $Session $InspectionProcess" -WorkingDirectory $root
+$action = New-ScheduledTaskAction -Execute $exe -Argument "serve $Mode eugene-gaming $Session $InspectionProcess" -WorkingDirectory $root
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Settings $settings | Out-Null
 Start-ScheduledTask -TaskName $name
+$run = [guid]::NewGuid().ToString('N')
+$line = & $exe call $Mode eugene-gaming $Session status $run
+if ($LASTEXITCODE -or !$line) { throw "Task $name was registered but did not answer. Inspect before use." }
+$reply = $line | ConvertFrom-Json
+if ($reply.Status -cne 'idle' -or $reply.Mode -cne $Mode -or $reply.Session -ne $Session -or
+    $reply.Protocol -ne 2 -or [guid]$reply.Run -ne [guid]$run) {
+    throw "Task $name was registered but did not confirm the requested idle worker."
+}
+$reply

@@ -28,7 +28,23 @@ Obtain separate machine setup and foreground approval before changing settings, 
 
 The probe reports ChildAbsent when Windows supplies the [no-child sentinel](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/nf-wtsapi32-wtsgetchildsessionid) with success or error 1168. The local Windows build returned the latter combination. Other failures prevent setup. Successful activation and desktop isolation still need live testing.
 
+## Remote Desktop sessions
+
+Use mode `rdp` explicitly for an active RDP session on eugene-gaming. The default remote mode requires a physical console. Reserve the remote session for testing, leave the client connected, unlocked and restored, and disable clipboard and drive redirection in the client before connecting. The worker cannot guarantee which redirections a client has negotiated. Use private synthetic files only.
+
+Run quser on the destination and verify the session ID and user before deployment. Pass the same mode and ID to the installer, status, binding, trial and review scripts. For example, after staging a fresh verified package run on the destination
+
+~~~powershell
+./install-interactive-worker.ps1 -Package "$HOME\FlaUI-Worker" -Session $sessionId -Mode rdp -ManifestHash $trustedHash -SetupApproved
+~~~
+
+The installer checks the active transport, user and RDP lock state. It registers a limited interactive task and verifies an idle response. A registration followed by a startup failure can leave a task to inspect and remove. The worker checks the session again at dispatch and during work. An unlocked RDP desktop can have no foreground window. In RDP mode the worker requires the Default input and thread desktops and an unlocked Windows session. A transition to the console invalidates the RDP route even if Windows keeps the session ID.
+
+SSH runs in session 0. A short-lived SSH caller whose token has a different default owner allows its own user SID limited process queries on that caller only. This lets the limited worker verify the client image. The client checks the pipe owner against its user SID, the server process and its session before sending any job. Do not elevate the worker.
+
 ## Dispatch and recovery
+
+The following examples use physical console mode. For RDP replace every mode value of remote with rdp in dispatch, recovery, binding creation, trials and series validation. Never switch an existing run between transports.
 
 From the parent set $sessionId to the verified target ID. For a child use Mode child and add ChildPackage = $package to the parameters. Use a fresh GUID for each new exercise and retain it across recovery.
 
@@ -40,7 +56,7 @@ $job.Run
 ./scripts/invoke-worker.ps1 @job -Operation fixture -TestApproved -EvidenceDirectory $evidence
 ~~~
 
-Set $evidence to a private review directory before dispatch. Use the same parameters with -Operation cancel or -Operation result to recover. A transport failure or pending result means the action may have happened. Inspect the original run before taking further action. Cancellation is cooperative and cannot preempt a stuck native call. Keep incomplete transfers separate. Verify the pixels and app state manually even when hashes match.
+Set $evidence to a private review directory before dispatch. Use the same parameters with -Operation cancel or -Operation result to recover. Check Status even on normal script return. The worker CLI returns exit 2 for blocked, failed or pending results. A transport failure or pending result means the action may have happened. Inspect the original run before taking further action. Cancellation is cooperative and cannot preempt a stuck native call. Keep incomplete transfers separate. Verify the pixels and app state manually even when hashes match.
 
 Stop the worker after the run. For remote tests verify the task action and ownership, stop and unregister only the newly created FlaUI-Fixture-<session> task, then remove the staged package after retaining required evidence. For child tests exit the fixture and worker and log off only the test child. Close the viewer, verify no child remains and restore the recorded setting with set-child-session.ps1 if changed. Remove the temporary package.
 

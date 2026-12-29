@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Package,
-    [Parameter(Mandatory)][ValidateSet('remote','child')][string]$Mode,
+    [Parameter(Mandatory)][ValidateSet('remote','rdp','child')][string]$Mode,
     [Parameter(Mandatory)][ValidateRange(1,65535)][int]$Session,
     [Parameter(Mandatory)][guid]$Run,
     [Parameter(Mandatory)][pscustomobject]$Profile,
@@ -30,7 +30,7 @@ foreach ($item in $root,$source,$Profile.Manifest) { Assert-LocalItem $item }
 if ($Run -eq [guid]::Empty -or $source -ne $Profile.Fixture -or
     (Get-FileHash -LiteralPath $source).Hash -ne $FixtureHash -or
     (Get-FileHash -LiteralPath $Profile.Manifest).Hash -cne $Profile.ManifestHash) { throw 'Fixture or manifest mismatch.' }
-if ($Mode -eq 'remote' -and $env:COMPUTERNAME -ne 'eugene-gaming') { throw 'Unexpected destination.' }
+if ($Mode -in 'remote','rdp' -and $env:COMPUTERNAME -ne 'eugene-gaming') { throw 'Unexpected destination.' }
 $folder = Join-Path $root 'bindings'
 [IO.Directory]::CreateDirectory($folder) | Out-Null
 Assert-LocalItem $folder

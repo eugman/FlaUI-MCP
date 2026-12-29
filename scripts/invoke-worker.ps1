@@ -1,7 +1,7 @@
 # Inspection requires a one-run binding on the worker machine.
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('remote','child')][string]$Mode,
+    [Parameter(Mandatory)][ValidateSet('remote','rdp','child')][string]$Mode,
     [Parameter(Mandatory)][ValidateRange(1,65535)][int]$Session,
     [Parameter(Mandatory)][ValidateSet('status','fixture','inspect','cancel','result')][string]$Operation,
     [Parameter(Mandatory)][guid]$Run,
@@ -14,14 +14,16 @@ $ErrorActionPreference = 'Stop'
 if ($Operation -eq 'fixture' -and -not $TestApproved) { throw 'Requires explicit supervised fixture approval.' }
 if ($Operation -eq 'inspect' -and !$BindingHash) { throw 'Requires a product fixture binding.' }
 if ($BindingHash) { $BindingHash = $BindingHash.ToUpperInvariant() }
+$Mode = $Mode.ToLowerInvariant()
+$Operation = $Operation.ToLowerInvariant()
 $id = $Run.ToString('N')
 $sshOptions = @('-o','HostName=eugene-gaming','-o','HostKeyAlias=eugene-gaming.local','-o','BatchMode=yes',
     '-o','StrictHostKeyChecking=yes','-o','UpdateHostKeys=no','-o','ConnectTimeout=5','-o','ServerAliveInterval=3','-o','ServerAliveCountMax=2')
 function Request-FixtureStep([string]$Step) {
     $extra = @()
     if ($Step -eq 'inspect') { $extra = @($BindingHash) }
-    if ($Mode -eq 'remote') {
-        $line = ssh.exe @sshOptions eugene-gaming "FlaUI-Worker\Worker\Worker.exe call remote eugene-gaming $Session $Step $id $extra"
+    if ($Mode -in 'remote','rdp') {
+        $line = ssh.exe @sshOptions eugene-gaming "FlaUI-Worker\Worker\Worker.exe call $Mode eugene-gaming $Session $Step $id $extra"
     } else {
         $line = & (Join-Path $ChildPackage 'Worker\Worker.exe') call child $env:COMPUTERNAME $Session $Step $id @extra
     }
@@ -53,21 +55,25 @@ if ($reply.Hash -and $EvidenceDirectory) {
     $final = $out
     $out = Join-Path $EvidenceDirectory ".$id-$([guid]::NewGuid().ToString('N')).partial"
     New-Item -ItemType Directory -Path $out | Out-Null
-    foreach ($file in 'fixture.png','capture.json','result.json') {
-        $path = Join-Path $out $file
-        if ($Mode -eq 'remote') {
-            scp.exe @sshOptions "eugene-gaming:FlaUI-Worker/runs/$id/$file" $path
-            if ($LASTEXITCODE) { throw 'Evidence transfer failed.' }
-        } else {
-            Copy-Item -LiteralPath (Join-Path $ChildPackage "runs/$id/$file") -Destination $path
+    try {
+        foreach ($file in 'fixture.png','capture.json','result.json') {
+            $path = Join-Path $out $file
+            if ($Mode -in 'remote','rdp') {
+                scp.exe @sshOptions "eugene-gaming:FlaUI-Worker/runs/$id/$file" $path
+                if ($LASTEXITCODE) { throw 'Evidence transfer failed.' }
+            } else {
+                Copy-Item -LiteralPath (Join-Path $ChildPackage "runs/$id/$file") -Destination $path
+            }
         }
+        $record = Get-Content -Raw -LiteralPath (Join-Path $out 'result.json') | ConvertFrom-Json
+        if ([string]$record.BindingHash -cne [string]$BindingHash -or [guid]$record.Run -ne $Run -or $record.Mode -ne $Mode -or $record.Session -ne $Session -or
+            $record.Protocol -ne $reply.Protocol -or $record.Status -ne $reply.Status -or $record.Hash -ne $reply.Hash -or
+            $record.MetadataHash -ne $reply.MetadataHash -or $record.Detail -ne $reply.Detail) { throw 'Result mismatch.' }
+        if ((Get-FileHash -LiteralPath (Join-Path $out 'fixture.png')).Hash -ne $reply.Hash) { throw 'Evidence mismatch.' }
+        if ((Get-FileHash -LiteralPath (Join-Path $out 'capture.json')).Hash -ne $reply.MetadataHash) { throw 'Metadata mismatch.' }
+        [IO.Directory]::Move($out,$final)
+    } catch {
+        throw "Unverified transfer retained at $out. Inspect run $id before proceeding. $($_.Exception.Message)"
     }
-    $record = Get-Content -Raw -LiteralPath (Join-Path $out 'result.json') | ConvertFrom-Json
-    if ([string]$record.BindingHash -cne [string]$BindingHash -or [guid]$record.Run -ne $Run -or $record.Mode -ne $Mode -or $record.Session -ne $Session -or
-        $record.Protocol -ne $reply.Protocol -or $record.Status -ne $reply.Status -or $record.Hash -ne $reply.Hash -or
-        $record.MetadataHash -ne $reply.MetadataHash -or $record.Detail -ne $reply.Detail) { throw 'Result mismatch.' }
-    if ((Get-FileHash -LiteralPath (Join-Path $out 'fixture.png')).Hash -ne $reply.Hash) { throw 'Evidence mismatch.' }
-    if ((Get-FileHash -LiteralPath (Join-Path $out 'capture.json')).Hash -ne $reply.MetadataHash) { throw 'Metadata mismatch.' }
-    [IO.Directory]::Move($out,$final)
 }
 $reply

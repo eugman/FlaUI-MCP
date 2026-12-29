@@ -13,6 +13,15 @@ internal sealed class Jobs(Location location, string? inspectionProcess = null)
     private Guid active;
     private long heartbeat;
 
+    internal static void TestPath()
+    {
+        var target = Path.Combine(Program.Home, Guid.NewGuid().ToString("N"), "fixture.png");
+        if (HostPath.Validate(target, "savePath") != target)
+        {
+            throw new InvalidOperationException("Unexpected fixture evidence path");
+        }
+    }
+
     private string Folder(Guid run) => Path.Combine(Program.Home, run.ToString("N"));
 
     private Reply Report(Guid id, string state, string? detail = null) =>
@@ -276,7 +285,7 @@ internal sealed class Fixture(string folder, Action check) : IDisposable
                 );
                 if (reply.IsError == true || reply.CaptureMetadata == null)
                 {
-                    throw new InvalidOperationException("No native evidence");
+                    return new(step.Id, "pending", reply.Content.FirstOrDefault()?.Text ?? "No native evidence");
                 }
 
                 Hash = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(path, token)));

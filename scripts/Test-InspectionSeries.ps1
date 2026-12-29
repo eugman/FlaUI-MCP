@@ -1,7 +1,7 @@
 # Verify one reviewed sequence. This command never enables a capability.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$EvidenceDirectory,
-      [Parameter(Mandatory)][ValidateSet('remote','child')][string]$Mode,
+      [Parameter(Mandatory)][ValidateSet('remote','rdp','child')][string]$Mode,
       [Parameter(Mandatory)][ValidateRange(1,65535)][int]$Session,
       [Parameter(Mandatory)][string]$ProcessName)
 $ErrorActionPreference = 'Stop'

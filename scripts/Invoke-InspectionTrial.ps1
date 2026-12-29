@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$LocalPackage,
-    [Parameter(Mandatory)][ValidateSet('remote','child')][string]$Mode,
+    [Parameter(Mandatory)][ValidateSet('remote','rdp','child')][string]$Mode,
     [Parameter(Mandatory)][ValidateRange(1,65535)][int]$Session,
     [Parameter(Mandatory)][guid]$Run,
     [Parameter(Mandatory)][string]$EvidenceDirectory,

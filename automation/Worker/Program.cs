@@ -10,7 +10,7 @@ namespace IsolatedWorker;
 internal static class Program
 {
     internal const int Version = 2;
-    internal static readonly string Home = Path.Combine(AppContext.BaseDirectory, "..", "runs");
+    internal static readonly string Home = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "runs"));
     private static readonly string[] Allowed = ["status", "fixture", "inspect", "cancel", "result"];
 
     private static string Pipe(int session) => $"FlaUI-Inspection-v{Version}-{session}";
@@ -59,19 +59,19 @@ internal static class Program
         )
         {
             throw new ArgumentException(
-                "Expected serve|call remote|child MACHINE SESSION [status|fixture|inspect|cancel|result RUN_ID [BINDING_HASH]]"
+                "Expected serve|call remote|rdp|child MACHINE SESSION [status|fixture|inspect|cancel|result RUN_ID [BINDING_HASH]]"
             );
         }
 
-        if (args[1] is not ("remote" or "child"))
+        if (args[1] is not ("remote" or "rdp" or "child"))
         {
             throw new ArgumentException("Unknown mode.");
         }
 
         var location = new Location(args[1], session, args[1] == "child" ? Location.ActiveConsole() : 0);
-        if (args is ["probe", "remote", _, _])
+        if (args is ["probe", "remote" or "rdp", _, _])
         {
-            return Connection.Probe(session);
+            return Connection.Probe(args[1], session);
         }
 
         if (args is ["serve", _, _, _] or ["serve", _, _, _, _])
@@ -131,7 +131,7 @@ internal static class Program
             try
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-                if (KnownClient(pipe, location))
+                if (PipePeers.KnownClient(pipe, location))
                 {
                     await Exchange(pipe, worker, timeout.Token);
                 }
@@ -141,24 +141,6 @@ internal static class Program
                 Console.Error.WriteLine(ex.Message);
             }
         }
-    }
-
-    [DllImport("kernel32.dll")]
-    private static extern bool GetNamedPipeClientProcessId(
-        Microsoft.Win32.SafeHandles.SafePipeHandle pipe,
-        out int pid
-    );
-
-    private static bool KnownClient(NamedPipeServerStream pipe, Location location)
-    {
-        if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var pid))
-        {
-            return false;
-        }
-
-        using var process = Process.GetProcessById(pid);
-        return string.Equals(process.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)
-            && (location.Mode != "child" || process.SessionId == location.Parent);
     }
 
     private static async Task Exchange(Stream stream, Jobs worker, CancellationToken token)
@@ -191,36 +173,13 @@ internal static class Program
         }
     }
 
-    [DllImport("kernel32.dll")]
-    private static extern bool GetNamedPipeServerProcessId(
-        Microsoft.Win32.SafeHandles.SafePipeHandle pipe,
-        out int pid
-    );
-
     private static async Task<int> Call(Location location, Request request)
     {
         location.CheckParent();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        using var client = new NamedPipeClientStream(
-            ".",
-            Pipe(location.Session),
-            PipeDirection.InOut,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly
-        );
+        using var client = PipePeers.Open(Pipe(location.Session));
         await client.ConnectAsync(timeout.Token);
-        if (!GetNamedPipeServerProcessId(client.SafePipeHandle, out var pid))
-        {
-            throw new IOException("Unknown pipe server");
-        }
-
-        using var peer = Process.GetProcessById(pid);
-        if (
-            peer.SessionId != location.Session
-            || !string.Equals(peer.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)
-        )
-        {
-            throw new InvalidOperationException("Worker identity mismatch");
-        }
+        PipePeers.RequireServer(client, location);
 
         using var reader = new StreamReader(client);
         await client.WriteAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(request) + "\n"), timeout.Token);
@@ -237,7 +196,7 @@ internal static class Program
         }
 
         Console.WriteLine(line);
-        return reply.Status is "blocked" or "failed" ? 2 : 0;
+        return reply.Status is "blocked" or "failed" or "pending" ? 2 : 0;
     }
 
     private static void CheckChildProbe()
@@ -258,8 +217,11 @@ internal static class Program
         var session = Process.GetCurrentProcess().SessionId;
         var location = new Location("offline", session);
         Observation.Test();
+        PipePeers.Test();
+        Connection.Test();
         CheckChildProbe();
         Inspection.ValidateOffline();
+        Jobs.TestPath();
         var job = new Jobs(location);
         var run = Guid.NewGuid();
         var request = new Request(Version, "status", run, location);
@@ -350,11 +312,11 @@ internal sealed record Location(string Mode, int Session, uint Parent = 0)
         var isolated = Mode switch
         {
             "child" => console is > 0 and < uint.MaxValue && console == Parent && console != Session,
-            "remote" => Environment.MachineName.Equals("eugene-gaming", StringComparison.OrdinalIgnoreCase)
-                && console == Session,
+            "remote" or "rdp" => Connection.Remote(Mode, Session),
             _ => false,
         };
-        if (!isolated || Win32Desktop.GetForegroundWindow() == 0)
+        var available = Mode == "rdp" ? RdpDesktop.Available(Session) : Win32Desktop.GetForegroundWindow() != 0;
+        if (!isolated || !available)
         {
             throw new InvalidOperationException("Isolation unavailable");
         }
