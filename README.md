@@ -22,7 +22,7 @@ windows_snapshot {"handle": "w1"}
 
 ## Install
 
-You need Windows 10 or 11, the .NET 9 SDK (9.0.300 or later; see `global.json`) and the .NET 8 Desktop Runtime.
+You need Windows 10 or 11, the .NET 10 SDK (10.0.100 or later; see `global.json`) and the .NET 10 Desktop Runtime.
 
 ```powershell
 git clone https://github.com/eugman/FlaUI-MCP-Core.git
@@ -36,7 +36,7 @@ Then add the server to your MCP client:
 {
   "mcpServers": {
     "windows": {
-      "command": "C:/path/to/FlaUI-MCP-Core/src/FlaUI.Mcp/bin/Release/net8.0-windows/FlaUI.Mcp.exe"
+      "command": "C:/path/to/FlaUI-MCP-Core/src/FlaUI.Mcp/bin/Release/net10.0-windows/FlaUI.Mcp.exe"
     }
   }
 }
@@ -146,3 +146,23 @@ pwsh scripts/check.ps1      # formatting, build with analyzers, unit tests
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Quiet inspection
+
+Start the standalone server with `FLAUI_MCP_QUIET=1` and set `FLAUI_MCP_ALLOWED_APPS` to the intended process names. This worker disables UIA automatic focus and display wake requests. It exposes only window discovery, explicit-handle snapshots, find, strict window screenshots and operation status. The restriction is enforced again at dispatch. Do not use it to bypass product ownership checks.
+
+Set `FLAUI_MCP_OTHER_DESKTOPS=1` with quiet mode and an allowlist for experimental Task View discovery. A cloaked window must be positively identified as on another desktop. No windows are moved and the desktop never switches. A listed window may still refuse capture or supply a stale frame. Check the image against the expected state.
+
+1. Call `windows_list_windows` and identify the intended window. Stop that branch if ownership is uncertain.
+2. Use `windows_find` for known selectors or `windows_snapshot` with an explicit handle. `maxDepth` accepts 1 through 64 and defaults to 10, including in ordinary batch snapshot actions.
+3. Call `windows_screenshot` with the handle, `strictNative: true` and `includeMetadata: true`. Review the returned PNG before reporting success. Native capture does not establish freshness.
+4. Skip dependent steps after a refusal. Continue independent reads and report captured, blocked and unverified steps together. Never retry through foreground tools.
+
+## Upstream review
+
+Last reviewed [Hanselman](https://github.com/shanselman/FlaUI-MCP/commits/main/) through 4a0e0a18 and [TabularEditor](https://github.com/TabularEditor/FlaUI-MCP/commits/main/) through 6a39906a. Compare new commits against these revisions before each release. Record the reviewed tips and dispositions here. Implement shared changes in Core first.
+
+* Adopted .NET 10, framework-serviced JSON, bounded snapshot depth and batch error regressions. Preserved local partial-dispatch and pending-call protections.
+* Retained local modal handling, allowlisting, display power requests and handle-based guidance. Product skills retain their grant and ownership rules.
+
+See [the background automation audit](docs/background-automation.md) for the verification boundary and child-session probe.

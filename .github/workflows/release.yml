@@ -61,7 +61,7 @@ jobs:
     - name: Setup .NET
       uses: actions/setup-dotnet@v4
       with:
-        dotnet-version: 8.0.x  # test runtime
+        dotnet-version: 10.0.x  # test runtime
         global-json-file: global.json  # SDK
 
     # The same offline gate as a pull request: formatting, analyzers and the no-focus unit tests. Nothing is
@@ -179,7 +179,7 @@ jobs:
           | Windows x64 | `FlaUI-MCP-win-x64-*-self-contained.zip` | `FlaUI-MCP-win-x64-*.zip` |
           
           - **Self-contained**: Includes .NET runtime, no prerequisites needed
-          - **Framework-dependent**: Requires the .NET 8 Desktop Runtime
+          - **Framework-dependent**: Requires the .NET 10 Desktop Runtime
           
           ### Installation
           
