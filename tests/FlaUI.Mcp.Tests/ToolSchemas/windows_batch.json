@@ -37,6 +37,12 @@
             "handle": {
               "type": "string",
               "description": "Window handle for snapshot or input"
+            },
+            "maxDepth": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64,
+              "description": "Snapshot depth (default 10)"
             }
           },
           "required": [

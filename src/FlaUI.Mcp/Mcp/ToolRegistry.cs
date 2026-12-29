@@ -74,7 +74,7 @@ public partial class ToolRegistry
 
     public List<McpTool> GetToolDefinitions()
     {
-        return _tools.Values.Select(t => t.GetDefinition()).ToList();
+        return _tools.Values.Where(t => !inspectionOnly || Inspectable(t.Name)).Select(t => t.GetDefinition()).ToList();
     }
 
     /// <param name="whenStranded">
@@ -90,6 +90,13 @@ public partial class ToolRegistry
         Action<Task>? whenStranded = null
     )
     {
+        if (inspectionOnly && !QuietRequest(name, arguments))
+        {
+            return ErrorText(
+                "Blocked by quiet mode. Use an explicit handle, strictNative for capture and no input. Continue independent reads."
+            );
+        }
+
         if (!_tools.TryGetValue(name, out var tool))
         {
             return new McpToolResult

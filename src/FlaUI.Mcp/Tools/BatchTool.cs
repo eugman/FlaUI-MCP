@@ -47,6 +47,13 @@ public sealed class BatchTool : ToolBase
                         description = "Milliseconds to wait (default: 100)",
                     },
                     handle = new { type = "string", description = "Window handle for snapshot or input" },
+                    maxDepth = new
+                    {
+                        type = "integer",
+                        minimum = 1,
+                        maximum = 64,
+                        description = "Snapshot depth (default 10)",
+                    },
                 },
                 required = new[] { "action" },
             },

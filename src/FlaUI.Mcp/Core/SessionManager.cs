@@ -10,6 +10,7 @@ namespace FlaUI.Mcp.Core;
 public class SessionManager : IDisposable
 {
     private readonly UIA3Automation? _automation;
+    internal bool InspectOtherDesktops { get; set; }
     private readonly object _gate = new();
     private bool _disposed;
     private readonly Dictionary<string, Window> _windows = new();
@@ -606,7 +607,7 @@ public class SessionManager : IDisposable
         var result = new List<(string, string, string?)>();
         foreach (var info in Win32Desktop.GetTopLevelWindows())
         {
-            if (info.Title.Length == 0 || info.IsToolWindow || info.IsCloaked)
+            if (info.Title.Length == 0 || info.IsToolWindow)
             {
                 continue;
             }
@@ -622,6 +623,16 @@ public class SessionManager : IDisposable
 
             try
             {
+                if (
+                    !DesktopMembership.Include(
+                        info.IsCloaked,
+                        InspectOtherDesktops,
+                        () => DesktopMembership.Read(info.Hwnd)
+                    )
+                )
+                {
+                    continue;
+                }
                 var handle = RegisterNativeWindow(info.Hwnd, info.ProcessId);
                 result.Add((handle, info.Title, processName));
             }

@@ -149,6 +149,25 @@ public partial class ScreenshotTool
             return CaptureBlockedHandle(request, shot, out capture);
         }
 
+        if (request.StrictNative)
+        {
+            var identity = _sessionManager.GetInputTarget(handle);
+            if (identity.Hwnd != shot.TargetHwnd)
+            {
+                return ErrorResult(ClosedWindowMessage(handle));
+            }
+            if (!NativeWindowCapture.TryCaptureHwnd(shot.TargetHwnd, out var image, out var reason))
+            {
+                return ErrorResult($"Native capture failed: {reason}. Screen-pixel fallback is disabled.");
+            }
+            if (_sessionManager.GetInputTarget(handle) != identity)
+            {
+                return ErrorResult(ClosedWindowMessage(handle));
+            }
+            shot.SourceBounds = InputDesktop.Current.WindowBounds(shot.TargetHwnd);
+            shot.Method = "native-window";
+            return Finish(request, shot, image);
+        }
         return CaptureLiveHandle(request, shot, out capture);
     }
 
@@ -202,18 +221,11 @@ public partial class ScreenshotTool
 
         if (request.Background)
         {
-            if (NativeWindowCapture.TryCaptureHwnd(shot.TargetHwnd, out var backgroundImage, out var reason))
+            if (NativeWindowCapture.TryCaptureHwnd(shot.TargetHwnd, out var backgroundImage, out _))
             {
                 shot.SourceBounds = InputDesktop.Current.WindowBounds(shot.TargetHwnd);
                 shot.Method = "native-window";
                 return Finish(request, shot, backgroundImage);
-            }
-
-            if (request.StrictNative)
-            {
-                return ErrorResult(
-                    $"Native capture failed: {reason}. Screen-pixel fallback is disabled; no screenshot was taken."
-                );
             }
         }
 
