@@ -53,6 +53,9 @@ jobs:
       run: pwsh -NoProfile -File scripts/check.ps1
       env:
         DEBT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+    - name: Check isolated inspection profiles
+      if: github.event_name != 'push'
+      run: pwsh -NoProfile -File scripts/Test-InspectionProfile.ps1
     - name: Push build
       if: github.event_name == 'push'
       run: dotnet build src/FlaUI.Mcp.Te3/FlaUI.Mcp.Te3.csproj -c Release -p:IncludeLocalRecipes=false

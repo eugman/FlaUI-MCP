@@ -95,3 +95,7 @@ The core `windows_*` tools this server includes carry MCP `annotations` in `tool
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Supervised isolated inspection
+
+For an already open, owned synthetic run, `scripts/Get-InspectionProfile.ps1` derives a read-only TabularEditor3 window profile for Core worker protocol 2. Use the isolated worker runbook in FlaUI-MCP-Core (docs/isolated-worker.md) for separate setup approval, fixture pinning and review. The profile cannot launch the application, send input or establish that captured pixels are fresh. Run `pwsh -NoProfile -File scripts/Test-InspectionProfile.ps1` for offline contract tests.
