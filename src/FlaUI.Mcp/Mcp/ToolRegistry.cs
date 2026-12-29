@@ -99,14 +99,7 @@ public partial class ToolRegistry
 
         if (!_tools.TryGetValue(name, out var tool))
         {
-            return new McpToolResult
-            {
-                Content = new List<McpContent>
-                {
-                    new() { Type = "text", Text = $"Unknown tool: {name}" },
-                },
-                IsError = true,
-            };
+            return ErrorText($"Unknown tool: {name}");
         }
 
         cancellationToken.ThrowIfCancellationRequested();

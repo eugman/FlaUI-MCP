@@ -101,14 +101,21 @@ internal static class NativeWindowCapture
             {
                 var pixel = bitmap.GetPixel(x, y);
                 if (pixel.A == 0)
+                {
                     continue;
+                }
+
                 var color = pixel.ToArgb() & 0xF8F8F8;
                 colors[color] = colors.GetValueOrDefault(color) + 1;
                 largest = Math.Max(largest, colors[color]);
-                if (++visible - largest >= 4)
+                visible++;
+                if (visible - largest >= 4)
+                {
                     return true;
+                }
             }
         }
+
         return false;
     }
 

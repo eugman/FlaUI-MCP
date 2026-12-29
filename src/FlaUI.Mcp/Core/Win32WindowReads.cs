@@ -6,6 +6,9 @@ namespace FlaUI.Mcp.Core;
 /// </summary>
 public static partial class Win32Desktop
 {
+    internal static bool IncludeWindow(Win32WindowInfo info, bool otherDesktops) =>
+        DesktopMembership.Include(info.IsCloaked, otherDesktops, () => DesktopMembership.Read(info.Hwnd));
+
     /// <summary>The shape of GetWindowThreadProcessId: the thread id, or 0 when the window cannot be read.</summary>
     internal delegate uint ThreadProcessReader(nint hwnd, out uint processId);
 
