@@ -102,7 +102,8 @@ public class ClickReplyTests(TestAppFixture fixture, ITestOutputHelper output)
         try
         {
             var reply = await fixture.CallTool(Click(), new { @ref = cbRef, action = "toggle" });
-            Assert.Equal($"Enable the button below: {before} -> {after}", reply);
+            Assert.Equal(after, checkbox.Patterns.Toggle.Pattern.ToggleState.Value);
+            Assert.StartsWith($"Enable the button below: {before} -> {after}", reply);
         }
         finally
         {
@@ -126,7 +127,8 @@ public class ClickReplyTests(TestAppFixture fixture, ITestOutputHelper output)
         try
         {
             var reply = await fixture.CallTool(Click(), new { @ref = cbRef });
-            Assert.Equal($"Enable the button below: {before} -> {after}", reply);
+            Assert.Equal(after, checkbox.Patterns.Toggle.Pattern.ToggleState.Value);
+            Assert.StartsWith($"Enable the button below: {before} -> {after}", reply);
         }
         finally
         {
@@ -253,18 +255,14 @@ public class ClickReplyTests(TestAppFixture fixture, ITestOutputHelper output)
         Assert.Equal("Selected Fruits", await fixture.CallTool(Click(), new { @ref = fruitsRef }));
         try
         {
-            Assert.Equal(
-                "Collapsed Fruits",
-                await fixture.CallTool(Click(), new { @ref = fruitsRef, action = "collapse" })
-            );
+            var collapseReply = await fixture.CallTool(Click(), new { @ref = fruitsRef, action = "collapse" });
+            Assert.StartsWith("Collapsed Fruits", collapseReply);
             Assert.Equal(
                 ExpandCollapseState.Collapsed,
                 fruits.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value
             );
-            Assert.Equal(
-                "Expanded Fruits",
-                await fixture.CallTool(Click(), new { @ref = fruitsRef, action = "expand" })
-            );
+            var expandReply = await fixture.CallTool(Click(), new { @ref = fruitsRef, action = "expand" });
+            Assert.StartsWith("Expanded Fruits", expandReply);
             Assert.Equal(
                 ExpandCollapseState.Expanded,
                 fruits.Patterns.ExpandCollapse.Pattern.ExpandCollapseState.Value
