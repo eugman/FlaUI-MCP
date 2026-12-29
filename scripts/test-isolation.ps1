@@ -7,7 +7,7 @@ $oldTyping = $env:FLAUI_ISOLATION_TYPING
 try {
     $env:FLAUI_ISOLATION_APPROVED = '1'
     $env:FLAUI_ISOLATION_TYPING = if ($RequireTyping) { '1' } else { '0' }
-    if ($RequireTyping) { Write-Host 'Type exactly flaui in the Isolation sentinel after it has been visible for one second. Leave the mouse still.' }
+    if ($RequireTyping) { Write-Host 'Click the blank Isolation sentinel textbox if needed, then keep the pointer still. Type flaui only when the title says Ready - type flaui.' }
     $project = Join-Path $PSScriptRoot '../tests/FlaUI.Mcp.IntegrationTests'
     $log = "isolation-$([guid]::NewGuid().ToString('N')).trx"
     $results = Join-Path $project 'TestResults'

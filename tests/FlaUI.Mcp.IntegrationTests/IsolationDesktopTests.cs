@@ -105,17 +105,24 @@ public sealed class IsolationDesktopTests(ITestOutputHelper output)
             Assert.True(PointerTestSupport.WaitFor(() => Phase(hwnd) > 0, 10000));
             editor = Launch("WinFormsTestApp");
             var sentinel = Window(editor);
+            Assert.Equal(editor.Id, Win32Desktop.GetProcessId(sentinel));
+            Win32Desktop.FocusWindow(sentinel);
             Assert.True(
-                PointerTestSupport.WaitFor(() =>
-                    Win32Desktop.GetFocusedControl() is { } focus
-                    && focus.RootHwnd == sentinel
-                    && focus.Hwnd != sentinel
-                )
+                PointerTestSupport.WaitFor(
+                    () =>
+                        Win32Desktop.GetForegroundWindow() == sentinel
+                        && Win32Desktop.GetFocusedControl() is { } focus
+                        && focus.RootHwnd == sentinel
+                        && focus.Hwnd != sentinel,
+                    25000
+                ),
+                "Setup requires the disposable sentinel textbox to have foreground focus."
             );
             var covered = Win32Desktop.GetWindowBounds(hwnd) ?? throw new InvalidOperationException("Lost target");
             var overlay =
                 Win32Desktop.GetWindowBounds(sentinel) ?? throw new InvalidOperationException("Lost sentinel");
             Assert.True(overlay.Contains(covered));
+            await Task.Delay(650);
             await Measure(host, handle, hwnd, sentinel);
         }
         finally
@@ -135,6 +142,8 @@ public sealed class IsolationDesktopTests(ITestOutputHelper output)
     {
         var start = Observe(sentinel);
         Assert.True(start.Reliable);
+        Assert.Equal(sentinel, Win32Desktop.GetFocusedControl()?.RootHwnd);
+        Assert.NotEqual((long)sentinel, start.Focus);
         Assert.Equal((long)sentinel, start.Foreground);
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(25));
         var count = 0;
@@ -151,6 +160,14 @@ public sealed class IsolationDesktopTests(ITestOutputHelper output)
         {
             Assert.True(PointerTestSupport.WaitFor(() => Volatile.Read(ref count) > 0));
             Assert.Equal("Isolation sentinel", Win32Desktop.GetWindowTitle(sentinel));
+            if (typing)
+            {
+                using var ready = EventWaitHandle.OpenExisting(
+                    @"Local\FlaUI-Ready-" + Win32Desktop.GetProcessId(sentinel)
+                );
+                ready.Set();
+            }
+
             var phase = 0;
             for (var i = 0; i < (typing ? 10 : 3); i++)
             {

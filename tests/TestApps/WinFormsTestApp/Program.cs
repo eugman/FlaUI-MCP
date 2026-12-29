@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace WinFormsTestApp;
@@ -28,8 +29,27 @@ static class Program
                     window.Text = "Sentinel received text";
                 }
             };
+            using var ready = new EventWaitHandle(
+                false,
+                EventResetMode.AutoReset,
+                @"Local\FlaUI-Ready-" + Environment.ProcessId
+            );
+            using var cue = new System.Windows.Forms.Timer { Interval = 100 };
+            cue.Tick += (_, _) =>
+            {
+                if (ready.WaitOne(0) && field.TextLength == 0)
+                {
+                    window.Text = "Ready - type flaui";
+                    cue.Stop();
+                }
+            };
+            cue.Start();
             window.Controls.Add(field);
-            window.Shown += (_, _) => field.Focus();
+            window.Shown += (_, _) =>
+            {
+                window.Activate();
+                field.Focus();
+            };
             Application.Run(window);
             return;
         }
