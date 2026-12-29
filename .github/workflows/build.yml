@@ -55,7 +55,19 @@ jobs:
         DEBT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
     - name: Check isolated inspection profiles
       if: github.event_name != 'push'
-      run: pwsh -NoProfile -File scripts/Test-InspectionProfile.ps1
+      shell: pwsh
+      run: |
+        $revision = git merge-base HEAD core/main
+        if ($LASTEXITCODE -or !$revision) { throw 'No reviewed Core revision.' }
+        $root = Join-Path $env:RUNNER_TEMP 'inspection-profile'
+        $core = Join-Path $root 'core'
+        $package = Join-Path $root 'package'
+        New-Item -ItemType Directory -Path $root | Out-Null
+        git archive --format=zip --output="$root/core.zip" $revision
+        if ($LASTEXITCODE) { throw 'Could not export Core.' }
+        Expand-Archive -LiteralPath "$root/core.zip" -DestinationPath $core
+        & "$core/scripts/package-worker.ps1" -Destination $package
+        & ./scripts/Test-InspectionProfile.ps1 -BindingScript "$core/scripts/New-InspectionBinding.ps1" -WorkerPackage $package
     - name: Push build
       if: github.event_name == 'push'
       run: dotnet build src/FlaUI.Mcp.Te3/FlaUI.Mcp.Te3.csproj -c Release -p:IncludeLocalRecipes=false

@@ -33,7 +33,7 @@ if ($m.schemaVersion -ne 3 -or $id -cnotmatch '^fla_\d{8}_\d{6}_[a-f0-9]{8}$' -o
     $m.settingsRestored -ne $false -or $m.needsRecovery -ne $true -or $m.cleanupError -or $m.journalError -or
     $m.output -ne $dir -or $m.database -or $m.passed -or $m.launchRequestedTicks -le 0 -or
     $m.processStartedTicks -lt $m.launchRequestedTicks -or [IO.Path]::GetFileName($m.te3Path) -ne 'TabularEditor3.exe' -or
-    !$Title.Contains($id) -or !$Title.Contains('Tabular Editor 3') -or
+    $Title -cnotin @("$id - Tabular Editor 3", "$id.bim - Tabular Editor 3") -or
     (Get-FileHash -LiteralPath $fixture).Hash -ne $m.sourceHashes.'fixture.bim') {
     throw 'Expected an owned local synthetic model with a recorded launch.'
 }

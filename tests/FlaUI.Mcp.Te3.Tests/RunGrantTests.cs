@@ -161,7 +161,8 @@ public sealed class RunGrantTests : IDisposable
             )
         );
 
-        Assert.Contains("approval", error.Message);
+        using var released = RunExecutor.AcquireRunnerLock(Path.Combine(root, "runner.lock"));
+        Assert.Equal(0, released.Length);
         Assert.Equal(Te3Interaction.ApprovalRequired, error.Refusal.Code);
         Assert.Empty(Directory.GetDirectories(root));
     }
@@ -171,6 +172,10 @@ public sealed class RunGrantTests : IDisposable
     {
         using var grant = new Te3Interaction(() => 0);
         grant.Begin("FlaUI.Mcp.Te3 run test", userApproved: true);
+        var settings = Path.Combine(root, "settings");
+        Directory.CreateDirectory(settings);
+        var existing = Path.Combine(settings, "Settings.json");
+        await File.WriteAllTextAsync(existing, "untouched");
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             RunExecutor.Execute(
@@ -179,12 +184,13 @@ public sealed class RunGrantTests : IDisposable
                 grant,
                 CancellationToken.None,
                 heldRunnerLock: null,
-                new RunPaths(Path.Combine(root, "runner.lock"), Path.Combine(root, "settings"), () => [4242])
+                new RunPaths(Path.Combine(root, "runner.lock"), settings, () => [4242])
             )
         );
 
         Assert.Contains("4242", error.Message);
-        Assert.Contains("No user window will be closed", error.Message);
+        Assert.Equal("untouched", await File.ReadAllTextAsync(existing));
+        Assert.Single(Directory.EnumerateFileSystemEntries(settings));
         Assert.False(Directory.Exists(Path.Combine(root, "out")));
     }
 }

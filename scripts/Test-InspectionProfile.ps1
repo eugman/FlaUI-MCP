@@ -45,10 +45,19 @@ try {
             $exe = Join-Path $WorkerPackage 'Worker\Worker.exe'
             $job.Run = [guid]::NewGuid()
             $job.Package = $WorkerPackage
+            $job.Workflow = 'offline-profile-v1'
+            $job.HostBinary = Join-Path $root 'sample-host.dll'
+            Set-Content -LiteralPath $job.HostBinary 'first-build'
             $test = & $BindingScript @job
             $arguments = @('validate','child','2',$job.Run.ToString('N'),$test.BindingHash,$profileData.ProcessName)
             & $exe @arguments
             if ($LASTEXITCODE) { throw 'Packaged worker rejected product binding.' }
+            Set-Content -LiteralPath $job.HostBinary 'second-build'
+            & $exe @arguments 2>$null
+            if (!$LASTEXITCODE) { throw 'Changed host build accepted.' }
+            Set-Content -LiteralPath $job.HostBinary 'first-build'
+            & $exe @arguments
+            if ($LASTEXITCODE) { throw 'Restored host binding rejected.' }
             $arguments[-1] = 'WrongApp'
             & $exe @arguments 2>$null
             if (!$LASTEXITCODE) { throw 'Unexpected process accepted.' }
@@ -61,6 +70,9 @@ try {
         if (!$blocked) { throw 'Wrong fixture hash accepted.' }
     }
     Assert-Refused $m 'Unrelated document'
+    Assert-Refused $m "other-$title"
+    Assert-Refused $m "$id-copy - Tabular Editor 3"
+    Assert-Refused $m "$title - backup"
     foreach ($change in @(@{processId=0},@{error='failed'},@{settingsRestored=$true},@{database='personal'},@{processStartedTicks=1},@{passed=$true},@{sourceHashes=@{'fixture.bim'='wrong'}})) {
         $bad = $m.Clone()
         foreach ($key in $change.Keys) { $bad[$key] = $change[$key] }
