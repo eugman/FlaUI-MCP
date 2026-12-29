@@ -8,7 +8,7 @@ internal sealed class ChildViewer : AxHost
     private ChildViewer()
         : base(
             (
-                Type.GetTypeFromProgID("MsTscAx.MsTscAx.11") ?? Type.GetTypeFromProgID("MsTscAx.MsTscAx", true)!
+                Type.GetTypeFromProgID("MsTscAx.MsTscAx.10") ?? Type.GetTypeFromProgID("MsTscAx.MsTscAx", true)!
             ).GUID.ToString("D")
         ) { }
 
@@ -54,6 +54,9 @@ internal sealed class ChildViewer : AxHost
         form.Controls.Add(viewer);
         form.Show();
         dynamic control = viewer.GetOcx();
+        control.Server = "localhost";
+        control.DesktopWidth = 1280;
+        control.DesktopHeight = 800;
         var extended = (IExtendedSettings)viewer.GetOcx();
         object flag = true;
         extended.Set("ConnectToChildSession", ref flag);
@@ -62,7 +65,8 @@ internal sealed class ChildViewer : AxHost
             throw new InvalidOperationException("Child connection setting rejected.");
         }
 
-        control.Server = "localhost";
+        control.AdvancedSettings9.EnableCredSspSupport = true;
+        control.AdvancedSettings9.SmartSizing = true;
         control.AdvancedSettings6.RedirectClipboard = false;
         control.AdvancedSettings6.RedirectDrives = false;
         control.AdvancedSettings6.RedirectPrinters = false;
@@ -71,8 +75,20 @@ internal sealed class ChildViewer : AxHost
             throw new InvalidOperationException("Clipboard redirection still active.");
         }
 
+        using var poll = new System.Windows.Forms.Timer { Interval = 500 };
+        var seen = false;
+        poll.Tick += (_, _) =>
+        {
+            if (WTSGetChildSessionId(out var child) && child is > 0 and < uint.MaxValue)
+            {
+                seen = true;
+                form.Text = $"FlaUI child-session validation - session {child}";
+                poll.Stop();
+            }
+        };
+        poll.Start();
         control.Connect();
         Application.Run(form);
-        return 0;
+        return seen ? 0 : 2;
     }
 }

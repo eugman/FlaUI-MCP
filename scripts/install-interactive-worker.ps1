@@ -36,6 +36,8 @@ if ($expected.Count) { throw 'Missing package files.' }
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $exe = Join-Path $root 'Worker\Worker.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Missing worker' }
+& $exe probe remote eugene-gaming $Session
+if ($LASTEXITCODE) { throw 'Console is disconnected or unavailable. No task registered.' }
 $name = "FlaUI-Fixture-$Session"
 if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) { throw 'Existing task left untouched.' }
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited

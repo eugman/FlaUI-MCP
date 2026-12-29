@@ -40,50 +40,58 @@ internal static class Program
                 return SelfTest().GetAwaiter().GetResult();
             }
 
-            if (
-                args.Length < 4
-                || !int.TryParse(args[3], out var session)
-                || session < 1
-                || !string.Equals(args[2], Environment.MachineName, StringComparison.OrdinalIgnoreCase)
-            )
-            {
-                throw new ArgumentException(
-                    "Expected serve|call remote|child MACHINE SESSION [status|fixture|inspect|cancel|result RUN_ID [BINDING_HASH]]"
-                );
-            }
-
-            if (args[1] is not ("remote" or "child"))
-            {
-                throw new ArgumentException("Unknown mode.");
-            }
-
-            var location = new Location(args[1], session, args[1] == "child" ? Location.ActiveConsole() : 0);
-            if (args is ["serve", _, _, _] or ["serve", _, _, _, _])
-            {
-                location.Require();
-                Serve(location, args.ElementAtOrDefault(4)).GetAwaiter().GetResult();
-                return 0;
-            }
-
-            if (
-                args is ["call", _, _, _, var op, var id, ..]
-                && ValidLength(op, args.Length)
-                && Allowed.Contains(op)
-                && Guid.TryParseExact(id, "N", out var run)
-            )
-            {
-                return Call(location, new(Version, op, run, location, args.ElementAtOrDefault(6)))
-                    .GetAwaiter()
-                    .GetResult();
-            }
-
-            throw new ArgumentException("Invalid command");
+            return Dispatch(args);
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine(ex.Message);
+            Console.Error.WriteLine(args is ["viewer"] ? ex.ToString() : ex.Message);
             return 1;
         }
+    }
+
+    private static int Dispatch(string[] args)
+    {
+        if (
+            args.Length < 4
+            || !int.TryParse(args[3], out var session)
+            || session < 1
+            || !string.Equals(args[2], Environment.MachineName, StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            throw new ArgumentException(
+                "Expected serve|call remote|child MACHINE SESSION [status|fixture|inspect|cancel|result RUN_ID [BINDING_HASH]]"
+            );
+        }
+
+        if (args[1] is not ("remote" or "child"))
+        {
+            throw new ArgumentException("Unknown mode.");
+        }
+
+        var location = new Location(args[1], session, args[1] == "child" ? Location.ActiveConsole() : 0);
+        if (args is ["probe", "remote", _, _])
+        {
+            return Connection.Probe(session);
+        }
+
+        if (args is ["serve", _, _, _] or ["serve", _, _, _, _])
+        {
+            location.Require();
+            Serve(location, args.ElementAtOrDefault(4)).GetAwaiter().GetResult();
+            return 0;
+        }
+
+        if (
+            args is ["call", _, _, _, var op, var id, ..]
+            && ValidLength(op, args.Length)
+            && Allowed.Contains(op)
+            && Guid.TryParseExact(id, "N", out var run)
+        )
+        {
+            return Call(location, new(Version, op, run, location, args.ElementAtOrDefault(6))).GetAwaiter().GetResult();
+        }
+
+        throw new ArgumentException("Invalid command");
     }
 
     private static int ValidateBinding(string mode, string sessionId, string guid, string hash, string processName)
@@ -337,6 +345,7 @@ internal sealed record Location(string Mode, int Session, uint Parent = 0)
             throw new InvalidOperationException("Worker must run on the selected interactive desktop");
         }
 
+        Connection.RequireActive(Session);
         var console = ActiveConsole();
         var isolated = Mode switch
         {
