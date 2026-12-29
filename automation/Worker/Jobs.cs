@@ -6,7 +6,7 @@ using FlaUI.Mcp.Tools;
 
 namespace IsolatedWorker;
 
-internal sealed class Jobs(Location location)
+internal sealed class Jobs(Location location, string? inspectionProcess = null)
 {
     private readonly object gate = new();
     private CancellationTokenSource? running;
@@ -33,6 +33,12 @@ internal sealed class Jobs(Location location)
                 return Status(id);
             }
 
+            var start = request.Operation is "fixture" or "inspect";
+            if (start && CannotStart(request))
+            {
+                return Report(id, "blocked", "Invalid binding, reserved run or busy worker. Query result.");
+            }
+
             if (running != null && active == id)
             {
                 return ActiveRequest(request, running);
@@ -47,7 +53,7 @@ internal sealed class Jobs(Location location)
                     : Report(id, "pending", "Inspect run. Never replay.");
             }
 
-            if (running != null || request.Operation != "fixture" || id == Guid.Empty)
+            if (running != null || !start || id == Guid.Empty)
             {
                 return Report(id, "blocked", "Unknown run or worker busy");
             }
@@ -66,10 +72,15 @@ internal sealed class Jobs(Location location)
             active = id;
             Interlocked.Exchange(ref heartbeat, Environment.TickCount64);
             running = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            _ = Task.Run(() => Run(id, path, running.Token));
+            _ = Task.Run(() => Run(request, path, running.Token));
             return Report(id, "running");
         }
     }
+
+    private bool CannotStart(Request request) =>
+        Directory.Exists(Folder(request.Run))
+        || running != null
+        || (request.Operation == "inspect" && !Inspection.ValidHash(request.BindingHash));
 
     private Reply Status(Guid id)
     {
@@ -103,8 +114,9 @@ internal sealed class Jobs(Location location)
         return Report(request.Run, "running");
     }
 
-    private async Task Run(Guid id, string folder, CancellationToken token)
+    private async Task Run(Request request, string folder, CancellationToken token)
     {
+        var id = request.Run;
         Reply reply;
         try
         {
@@ -133,29 +145,68 @@ internal sealed class Jobs(Location location)
                     return here;
                 }
             );
-            using var fixture = new Fixture(folder, Check);
-            var reports = await policy.Run(
-                [new("launch", [], false), new("invoke", ["launch"], false), new("capture", ["invoke"], true)],
-                fixture.Step,
-                token
-            );
-            reply = Report(
-                id,
-                reports.FirstOrDefault(r => r.Status != "completed")?.Status ?? "completed",
-                JsonSerializer.Serialize(reports)
-            ) with
+            if (request.Operation == "inspect")
             {
-                Hash = fixture.Hash,
-                MetadataHash = fixture.MetadataHash,
-            };
+                var inspection = new Inspection(folder, location, request, Check, inspectionProcess);
+                var report = (await policy.Run([new("capture", [], true)], inspection.Step, token)).Single();
+                reply = Report(id, report.Status, report.Detail) with
+                {
+                    Hash = inspection.Hash,
+                    MetadataHash = inspection.MetadataHash,
+                };
+            }
+            else
+            {
+                reply = await Exercise(folder, Check, policy, token, id);
+            }
         }
         catch (Exception ex)
         {
             reply = Report(id, "pending", ex.Message);
         }
 
-        Publish(folder, reply);
+        Publish(
+            folder,
+            ForPublication(reply) with
+            {
+                BindingHash = request.Operation == "inspect" ? request.BindingHash : null,
+            }
+        );
     }
+
+    private async Task<Reply> Exercise(
+        string folder,
+        Action check,
+        ExecutionPolicy policy,
+        CancellationToken token,
+        Guid id
+    )
+    {
+        using var fixture = new Fixture(folder, check);
+        var reports = await policy.Run(
+            [new("launch", [], false), new("invoke", ["launch"], false), new("capture", ["invoke"], true)],
+            fixture.Step,
+            token
+        );
+        return Report(
+            id,
+            reports.FirstOrDefault(r => r.Status != "completed")?.Status ?? "completed",
+            JsonSerializer.Serialize(reports)
+        ) with
+        {
+            Hash = fixture.Hash,
+            MetadataHash = fixture.MetadataHash,
+        };
+    }
+
+    internal static Reply ForPublication(Reply reply) =>
+        reply.Status == "unverified" && Inspection.ValidHash(reply.Hash) && Inspection.ValidHash(reply.MetadataHash)
+            ? reply
+            : reply with
+            {
+                Hash = null,
+                MetadataHash = null,
+            };
 
     private void Publish(string folder, Reply reply)
     {

@@ -7,6 +7,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile
+      Include="../../tests/FlaUI.Mcp.Tests/IsolationEvidence.cs"
+      Link="IsolationEvidence.cs"
+    />
+    <Compile Include="../../src/FlaUI.Mcp/Core/DesktopMembership.cs" Link="DesktopMembership.cs" />
     <ProjectReference Include="../../src/FlaUI.Mcp/FlaUI.Mcp.csproj" />
   </ItemGroup>
 </Project>

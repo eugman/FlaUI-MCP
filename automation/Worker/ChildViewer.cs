@@ -15,7 +15,7 @@ internal sealed class ChildViewer : AxHost
     [DllImport("wtsapi32.dll", SetLastError = true)]
     private static extern bool WTSIsChildSessionsEnabled(out bool enabled);
 
-    [DllImport("wtsapi32.dll")]
+    [DllImport("wtsapi32.dll", SetLastError = true)]
     private static extern bool WTSGetChildSessionId(out uint id);
 
     [ComImport, Guid("302D8188-0052-4807-806A-362B628F9AC5"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -27,6 +27,9 @@ internal sealed class ChildViewer : AxHost
         object Get([MarshalAs(UnmanagedType.BStr)] string name);
     }
 
+    internal static bool ChildAbsent(bool success, uint id, int error) =>
+        id == uint.MaxValue && (success || error == 1168);
+
     internal static int Open()
     {
         if (!WTSIsChildSessionsEnabled(out var enabled) || !enabled)
@@ -34,7 +37,8 @@ internal sealed class ChildViewer : AxHost
             throw new InvalidOperationException("Child sessions are disabled.");
         }
 
-        if (!WTSGetChildSessionId(out var id) || id != uint.MaxValue)
+        var found = WTSGetChildSessionId(out var id);
+        if (!ChildAbsent(found, id, Marshal.GetLastPInvokeError()))
         {
             throw new InvalidOperationException("An existing child session must be left alone.");
         }

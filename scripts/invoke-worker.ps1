@@ -1,34 +1,39 @@
-# The only executable job is the bundled disposable WinForms exercise.
+# Inspection requires a one-run binding on the worker machine.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('remote','child')][string]$Mode,
     [Parameter(Mandatory)][ValidateRange(1,65535)][int]$Session,
-    [Parameter(Mandatory)][ValidateSet('status','fixture','cancel','result')][string]$Operation,
+    [Parameter(Mandatory)][ValidateSet('status','fixture','inspect','cancel','result')][string]$Operation,
     [Parameter(Mandatory)][guid]$Run,
+    [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$BindingHash,
     [string]$ChildPackage,
     [switch]$TestApproved,
     [string]$EvidenceDirectory
 )
 $ErrorActionPreference = 'Stop'
 if ($Operation -eq 'fixture' -and -not $TestApproved) { throw 'Requires explicit supervised fixture approval.' }
+if ($Operation -eq 'inspect' -and !$BindingHash) { throw 'Requires a product fixture binding.' }
+if ($BindingHash) { $BindingHash = $BindingHash.ToUpperInvariant() }
 $id = $Run.ToString('N')
 $sshOptions = @('-o','HostName=eugene-gaming','-o','HostKeyAlias=eugene-gaming.local','-o','BatchMode=yes',
     '-o','StrictHostKeyChecking=yes','-o','UpdateHostKeys=no','-o','ConnectTimeout=5','-o','ServerAliveInterval=3','-o','ServerAliveCountMax=2')
 function Request-FixtureStep([string]$Step) {
+    $extra = @()
+    if ($Step -eq 'inspect') { $extra = @($BindingHash) }
     if ($Mode -eq 'remote') {
-        $line = ssh.exe @sshOptions eugene-gaming "FlaUI-Worker\Worker\Worker.exe call remote eugene-gaming $Session $Step $id"
+        $line = ssh.exe @sshOptions eugene-gaming "FlaUI-Worker\Worker\Worker.exe call remote eugene-gaming $Session $Step $id $extra"
     } else {
-        $line = & (Join-Path $ChildPackage 'Worker\Worker.exe') call child $env:COMPUTERNAME $Session $Step $id
+        $line = & (Join-Path $ChildPackage 'Worker\Worker.exe') call child $env:COMPUTERNAME $Session $Step $id @extra
     }
     if ($LASTEXITCODE -notin 0,2 -or -not $line) { throw "Transport lost. Inspect run $id without replay." }
     $reply = $line | ConvertFrom-Json
-    if ($reply.Protocol -ne 1 -or $reply.Mode -ne $Mode -or $reply.Session -ne $Session -or [guid]$reply.Run -ne $Run) {
+    if ($reply.Protocol -ne 2 -or $reply.Mode -ne $Mode -or $reply.Session -ne $Session -or [guid]$reply.Run -ne $Run) {
         throw 'Worker response identity mismatch.'
     }
     return $reply
 }
 $reply = Request-FixtureStep $Operation
-if ($Operation -eq 'fixture') {
+if ($Operation -in 'fixture','inspect') {
     $watch = [Diagnostics.Stopwatch]::StartNew()
     while ($reply.Status -eq 'running' -and $watch.Elapsed.TotalSeconds -lt 75) {
         Start-Sleep -Milliseconds 650
@@ -39,6 +44,8 @@ if ($Operation -eq 'fixture') {
         throw "Cancellation requested for $id. Outcome pending. Inspect before proceeding."
     }
 }
+if ($reply.Hash -and ($reply.Status -cne 'unverified' -or !$reply.MetadataHash)) { throw 'Incomplete evidence.' }
+if ($reply.Hash -and [string]$reply.BindingHash -cne [string]$BindingHash) { throw 'Evidence binding mismatch.' }
 if ($reply.Hash -and $EvidenceDirectory) {
     $EvidenceDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($EvidenceDirectory)
     $out = Join-Path $EvidenceDirectory $id
@@ -56,7 +63,7 @@ if ($reply.Hash -and $EvidenceDirectory) {
         }
     }
     $record = Get-Content -Raw -LiteralPath (Join-Path $out 'result.json') | ConvertFrom-Json
-    if ([guid]$record.Run -ne $Run -or $record.Mode -ne $Mode -or $record.Session -ne $Session -or
+    if ([string]$record.BindingHash -cne [string]$BindingHash -or [guid]$record.Run -ne $Run -or $record.Mode -ne $Mode -or $record.Session -ne $Session -or
         $record.Protocol -ne $reply.Protocol -or $record.Status -ne $reply.Status -or $record.Hash -ne $reply.Hash -or
         $record.MetadataHash -ne $reply.MetadataHash -or $record.Detail -ne $reply.Detail) { throw 'Result mismatch.' }
     if ((Get-FileHash -LiteralPath (Join-Path $out 'fixture.png')).Hash -ne $reply.Hash) { throw 'Evidence mismatch.' }

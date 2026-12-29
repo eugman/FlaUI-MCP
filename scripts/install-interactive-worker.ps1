@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory)][string]$Package,
     [Parameter(Mandatory)][ValidateRange(1,65535)][int]$Session,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ManifestHash,
+    [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$InspectionProcess,
     [switch]$SetupApproved
 )
 $ErrorActionPreference = 'Stop'
@@ -38,7 +39,7 @@ if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Missing worker' 
 $name = "FlaUI-Fixture-$Session"
 if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) { throw 'Existing task left untouched.' }
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-$action = New-ScheduledTaskAction -Execute $exe -Argument "serve remote eugene-gaming $Session" -WorkingDirectory $root
+$action = New-ScheduledTaskAction -Execute $exe -Argument "serve remote eugene-gaming $Session $InspectionProcess" -WorkingDirectory $root
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Settings $settings | Out-Null
 Start-ScheduledTask -TaskName $name

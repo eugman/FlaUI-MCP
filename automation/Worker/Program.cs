@@ -9,9 +9,9 @@ namespace IsolatedWorker;
 
 internal static class Program
 {
-    internal const int Version = 1;
+    internal const int Version = 2;
     internal static readonly string Home = Path.Combine(AppContext.BaseDirectory, "..", "runs");
-    private static readonly string[] Allowed = ["status", "fixture", "cancel", "result"];
+    private static readonly string[] Allowed = ["status", "fixture", "inspect", "cancel", "result"];
 
     private static string Pipe(int session) => $"FlaUI-Inspection-v{Version}-{session}";
 
@@ -20,6 +20,16 @@ internal static class Program
     {
         try
         {
+            if (args is ["validate", var mode, var sessionId, var guid, var hash, var processName])
+            {
+                return ValidateBinding(mode, sessionId, guid, hash, processName);
+            }
+
+            if (args is ["observe", var runId])
+            {
+                return Observation.Watch(Guid.Parse(runId));
+            }
+
             if (args is ["viewer"])
             {
                 return ChildViewer.Open();
@@ -38,7 +48,7 @@ internal static class Program
             )
             {
                 throw new ArgumentException(
-                    "Expected serve|call remote|child MACHINE SESSION [status|fixture|cancel|result RUN_ID]"
+                    "Expected serve|call remote|child MACHINE SESSION [status|fixture|inspect|cancel|result RUN_ID [BINDING_HASH]]"
                 );
             }
 
@@ -48,20 +58,23 @@ internal static class Program
             }
 
             var location = new Location(args[1], session, args[1] == "child" ? Location.ActiveConsole() : 0);
-            if (args is ["serve", _, _, _])
+            if (args is ["serve", _, _, _] or ["serve", _, _, _, _])
             {
                 location.Require();
-                Serve(location).GetAwaiter().GetResult();
+                Serve(location, args.ElementAtOrDefault(4)).GetAwaiter().GetResult();
                 return 0;
             }
 
             if (
-                args is ["call", _, _, _, var op, var id]
+                args is ["call", _, _, _, var op, var id, ..]
+                && ValidLength(op, args.Length)
                 && Allowed.Contains(op)
                 && Guid.TryParseExact(id, "N", out var run)
             )
             {
-                return Call(location, new(Version, op, run, location)).GetAwaiter().GetResult();
+                return Call(location, new(Version, op, run, location, args.ElementAtOrDefault(6)))
+                    .GetAwaiter()
+                    .GetResult();
             }
 
             throw new ArgumentException("Invalid command");
@@ -73,7 +86,22 @@ internal static class Program
         }
     }
 
-    private static async Task Serve(Location location)
+    private static int ValidateBinding(string mode, string sessionId, string guid, string hash, string processName)
+    {
+        var request = new Request(
+            Version,
+            "inspect",
+            Guid.Parse(guid),
+            new Location(mode, int.Parse(sessionId, System.Globalization.CultureInfo.InvariantCulture)),
+            hash
+        );
+        Inspection.ReadBinding(request, processName, CancellationToken.None).GetAwaiter().GetResult();
+        return 0;
+    }
+
+    private static bool ValidLength(string op, int length) => length == (op == "inspect" ? 7 : 6);
+
+    private static async Task Serve(Location location, string? inspectionProcess)
     {
         using var single = new Mutex(true, @"Local\" + Pipe(location.Session), out var created);
         if (!created)
@@ -81,7 +109,7 @@ internal static class Program
             throw new InvalidOperationException("Worker already running.");
         }
 
-        var worker = new Jobs(location);
+        var worker = new Jobs(location, inspectionProcess);
         while (true)
         {
             using var pipe = new NamedPipeServerStream(
@@ -204,10 +232,26 @@ internal static class Program
         return reply.Status is "blocked" or "failed" ? 2 : 0;
     }
 
+    private static void CheckChildProbe()
+    {
+        if (
+            !ChildViewer.ChildAbsent(false, uint.MaxValue, 1168)
+            || !ChildViewer.ChildAbsent(true, uint.MaxValue, 0)
+            || ChildViewer.ChildAbsent(false, uint.MaxValue, 5)
+            || ChildViewer.ChildAbsent(true, 2, 0)
+        )
+        {
+            throw new InvalidOperationException("Child session detection failed");
+        }
+    }
+
     private static async Task<int> SelfTest()
     {
         var session = Process.GetCurrentProcess().SessionId;
         var location = new Location("offline", session);
+        Observation.Test();
+        CheckChildProbe();
+        Inspection.ValidateOffline();
         var job = new Jobs(location);
         var run = Guid.NewGuid();
         var request = new Request(Version, "status", run, location);
@@ -253,7 +297,7 @@ internal static class Program
     }
 }
 
-internal sealed record Request(int Protocol, string Operation, Guid Run, Location Target);
+internal sealed record Request(int Protocol, string Operation, Guid Run, Location Target, string? BindingHash = null);
 
 internal sealed record Reply(
     string Mode,
@@ -263,6 +307,7 @@ internal sealed record Reply(
     string? Detail = null,
     string? Hash = null,
     string? MetadataHash = null,
+    string? BindingHash = null,
     int Protocol = Program.Version
 );
 

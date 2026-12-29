@@ -24,4 +24,13 @@ $blocked = $false
 try { & (Join-Path $PSScriptRoot 'invoke-worker.ps1') -Session 1 -Mode remote -Run $fresh -Operation fixture }
 catch { if ($_.Exception.Message -notlike 'Requires explicit*') { throw }; $blocked = $true }
 if (-not $blocked) { throw 'Missing test guard.' }
+$blocked = $false
+try { & (Join-Path $PSScriptRoot 'invoke-worker.ps1') -Session 1 -Mode remote -Run $fresh -Operation inspect }
+catch { if ($_.Exception.Message -notlike 'Requires a product*') { throw }; $blocked = $true }
+if (!$blocked) { throw 'Unbound inspection reached transport.' }
+$blocked = $false
+try { & (Join-Path $PSScriptRoot 'Invoke-InspectionTrial.ps1') -Session 1 -Mode remote -Run $fresh -Operation fixture -LocalPackage $root -EvidenceDirectory $root }
+catch { if ($_.Exception.Message -notlike 'Requires a supervised*') { throw }; $blocked = $true }
+if (!$blocked) { throw 'Missing trial guard.' }
+& (Join-Path $PSScriptRoot 'test-series-offline.ps1')
 'Package verified, transport round trip and refusal passed.'
