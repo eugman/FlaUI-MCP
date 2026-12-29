@@ -5,6 +5,15 @@ description: Navigate Tabular Editor 3 through the FlaUI MCP tools and capture s
 
 # Before any input
 
+## When asked to work without interruption
+
+Use `windows_list_windows` and verify the intended TE3 process and window. Use an explicit handle with `windows_find` or `windows_snapshot`. For a saved screenshot use `windows_screenshot` with the handle, `strictNative: true`, `includeMetadata: true` and `includeImage: true`. Skip menu and scene capture, pane changes, layout and navigation requiring input.
+
+Skip steps that could activate a window, move the pointer, send input or read screen pixels. Continue independent safe steps without asking for a grant. Report completed, blocked and unverified items together. Check the PNG before claiming visual success. These limits override interactive instructions below for quiet runs.
+
+## Interactive workflow
+
+
 In the TE3 server, desktop input needs an active `te3_interaction_begin` grant. That covers `windows_click`, `windows_type`, `windows_fill`, `windows_send_keys`, `windows_paste`, `windows_mouse`, `windows_place_window`, `windows_set_window_state`, `windows_focus`, `windows_close`, `windows_launch`, `te3_navigate` and pane/document actions of `te3_layout`. Plain reads need no grant: `windows_list_windows`, `windows_find`, `windows_snapshot`, `windows_screenshot` without `parkPointer`, `windows_get_text`, `windows_get_clipboard`, `windows_wait`, `windows_operation_status`, `te3_model_state`, `te3_native_preflight`, `te3_env_check` and `te3_layout_read` (`list`, `plan-preset`, `show-pane`). `windows_screenshot` with `parkPointer: true` moves the pointer and needs the grant. Direct TE3-host `te3_layout snapshot`/`restore` are file-only and do not take the desktop grant. The unattended broker conservatively requires a runtime machine grant for every `te3_layout` call and every `windows_batch` call, even file-only or read-only steps; direct-host batches need the grant when a step sends input.
 
 1. Describe the batch of input to the user and wait until they say the machine is clear.

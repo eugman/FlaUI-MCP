@@ -16,7 +16,7 @@ What you get:
 You need:
 
 - Windows 10 or 11 and PowerShell 7.
-- The .NET 9 SDK (9.0.300 or later; pinned in `global.json`) and the .NET 8 Desktop Runtime.
+- The .NET 10 SDK (10.0.100 or later; pinned in `global.json`) and the .NET 10 Desktop Runtime.
 - [Tabular Editor 3](https://tabulareditor.com), installed and licensed.
 - For the screenshot runner: the Tabular Editor command-line tool `te.exe` (set its path in the runner config; the example uses `%LOCALAPPDATA%/Programs/te/te.exe`), and a local SQL Server Analysis Services instance for recipes that need a database engine.
 
@@ -33,7 +33,7 @@ Add the server to your MCP client:
 {
   "mcpServers": {
     "te3": {
-      "command": "C:/path/to/FlaUI-MCP/src/FlaUI.Mcp.Te3/bin/Release/net8.0-windows/FlaUI.Mcp.Te3.exe",
+      "command": "C:/path/to/FlaUI-MCP/src/FlaUI.Mcp.Te3/bin/Release/net10.0-windows/FlaUI.Mcp.Te3.exe",
       "args": ["mcp"]
     }
   }

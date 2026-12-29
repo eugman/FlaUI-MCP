@@ -33,6 +33,7 @@ public sealed class FailureCaptureTests
 
         Assert.Equal(["windows_screenshot", "windows_find"], calls.Select(c => c.Tool));
         Assert.True(calls[0].Args.GetProperty("background").GetBoolean());
+        Assert.True(calls[0].Args.GetProperty("strictNative").GetBoolean());
         Assert.False(calls[0].Args.TryGetProperty("parkPointer", out _));
         Assert.Empty(manifest.DiagnosticNotes);
     }
@@ -72,13 +73,21 @@ public sealed class FailureCaptureTests
     }
 
     [Fact]
-    public void TheRunCapturesItsFailureOnlyThroughTheGrantFreeRead()
+    public async Task AFailedTreeReadDoesNotLoseTheNativeCaptureEvidence()
     {
-        var sources = DirectInputJournalTests.Sources();
-        var executor = File.ReadAllText(Path.Combine(sources, "RunExecutor.cs"));
+        var manifest = new RunManifest();
+        var evidence = JsonSerializer.SerializeToElement(new { method = "native-window" });
+        await RunExecutor.CaptureFailure(
+            (name, _) =>
+                name == "windows_screenshot"
+                    ? Task.FromResult(Text("saved") with { CaptureMetadata = evidence })
+                    : throw new InvalidOperationException("provider unavailable"),
+            "w1",
+            "out",
+            manifest
+        );
 
-        Assert.DoesNotContain("\"windows_screenshot\"", executor);
-        Assert.Contains("CaptureFailure(", executor);
-        Assert.DoesNotContain("catch { }", executor);
+        Assert.Equal("native-window", manifest.FailureCaptureMetadata!.Value.GetProperty("method").GetString());
+        Assert.Contains("provider unavailable", Assert.Single(manifest.DiagnosticNotes));
     }
 }

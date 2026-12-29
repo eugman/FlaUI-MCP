@@ -32,13 +32,7 @@ public static partial class RunExecutor
             () =>
                 read(
                     "windows_screenshot",
-                    new
-                    {
-                        handle,
-                        savePath = Path.Combine(output, "failure.png"),
-                        includeImage = false,
-                        background = true,
-                    }
+                    FlaUI.Mcp.Tools.ScreenshotTool.QuietWindow(handle, Path.Combine(output, "failure.png"))
                 )
         );
         await Noted(manifest, "windows_find", () => read("windows_find", new { handle, maxResults = 200 }));
@@ -62,6 +56,11 @@ public static partial class RunExecutor
         try
         {
             var result = await read();
+            if (result.IsError != true && result.CaptureMetadata is { } metadata)
+            {
+                manifest.FailureCaptureMetadata = metadata;
+            }
+
             if (result.IsError == true)
             {
                 manifest.DiagnosticNotes.Add(

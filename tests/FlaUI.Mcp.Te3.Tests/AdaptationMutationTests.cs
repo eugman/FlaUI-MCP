@@ -188,6 +188,8 @@ public sealed class AdaptationMutationTests
     [Fact]
     public void TheCompanionSchemasRefuseUnknownArguments()
     {
+        Assert.Contains("te3_model_state", Te3Companion.Names);
+        Assert.Contains("te3_navigate", Te3Companion.Names);
         foreach (var name in Te3Companion.Names)
         {
             Assert.False(Schema(new Te3Companion(null!, name)).GetProperty("additionalProperties").GetBoolean());

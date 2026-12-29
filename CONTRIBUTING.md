@@ -2,7 +2,7 @@
 
 ## Setup
 
-You need Windows 10 or 11, the .NET 9 SDK (9.0.300 or later; see `global.json`), the .NET 8 Desktop Runtime and PowerShell 7.
+You need Windows 10 or 11, the .NET 10 SDK (10.0.100 or later; see `global.json`), the .NET 10 Desktop Runtime and PowerShell 7.
 
 ```powershell
 pwsh scripts/setup.ps1

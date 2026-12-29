@@ -44,7 +44,7 @@ jobs:
         git fetch --quiet --no-tags core main
     - uses: actions/setup-dotnet@v4
       with:
-        dotnet-version: 8.0.x  # test runtime
+        dotnet-version: 10.0.x  # test runtime
         global-json-file: global.json  # SDK
     # Formatting, analyzers (size and complexity limits) and the no-focus unit tests.
     # Integration tests are never run here: check.ps1 runs only its allowlist of offline projects.

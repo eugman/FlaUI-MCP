@@ -16,7 +16,7 @@ Tested against TE3 3.26.3 and 3.27.0 at 125% display scaling; the UI map also re
 
 ```powershell
 dotnet build FlaUI.Mcp.slnx -c Release
-$runner = "./src/FlaUI.Mcp.Te3/bin/Release/net8.0-windows/FlaUI.Mcp.Te3.exe"
+$runner = "./src/FlaUI.Mcp.Te3/bin/Release/net10.0-windows/FlaUI.Mcp.Te3.exe"
 ```
 
 ## TE3 MCP tools

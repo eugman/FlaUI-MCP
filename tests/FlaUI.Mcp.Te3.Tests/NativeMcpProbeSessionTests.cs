@@ -58,7 +58,10 @@ public sealed class NativeMcpProbeSessionTests
         using var call = JsonDocument.Parse(recorder.Bodies[0]);
         Assert.Equal("2.0", call.RootElement.GetProperty("jsonrpc").GetString());
         Assert.Equal("initialize", call.RootElement.GetProperty("method").GetString());
-        Assert.Equal("""{"jsonrpc":"2.0","method":"notifications/initialized"}""", recorder.Bodies[1]);
+        using var notification = JsonDocument.Parse(recorder.Bodies[1]);
+        Assert.Equal("2.0", notification.RootElement.GetProperty("jsonrpc").GetString());
+        Assert.Equal("notifications/initialized", notification.RootElement.GetProperty("method").GetString());
+        Assert.False(notification.RootElement.TryGetProperty("id", out _));
     }
 
     [Fact]
