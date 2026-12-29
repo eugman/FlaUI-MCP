@@ -140,7 +140,7 @@ public class TestAppFixture : IAsyncLifetime
         return Process.Start(psi) ?? throw new InvalidOperationException($"Failed to launch test app: {path}");
     }
 
-    private static string? FindTestAppPath(string appName)
+    internal static string? FindTestAppPath(string appName)
     {
         var baseDir = AppContext.BaseDirectory;
 
