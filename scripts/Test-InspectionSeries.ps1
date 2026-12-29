@@ -3,7 +3,11 @@
 param([Parameter(Mandatory)][string]$EvidenceDirectory,
       [Parameter(Mandatory)][ValidateSet('remote','rdp','child')][string]$Mode,
       [Parameter(Mandatory)][ValidateRange(1,65535)][int]$Session,
-      [Parameter(Mandatory)][string]$ProcessName)
+      [Parameter(Mandatory)][string]$ProcessName,
+      [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Machine,
+      [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9._-]{1,80}$')][string]$Workflow,
+      [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$PackageHash,
+      [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$HostHash)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.Drawing
@@ -28,6 +32,7 @@ function Assert-NativeImage($capture, $image) {
 $dir = (Resolve-Path -LiteralPath $EvidenceDirectory).ProviderPath
 $logs = @(Get-ChildItem -LiteralPath $dir -File -Filter '*.observation.json' | Sort-Object LastWriteTimeUtc)
 if ($logs.Count -lt 10) { throw 'Need ten supervised trials in a dedicated workflow directory.' }
+if ($Workflow -eq 'adhoc') { throw 'Ad hoc captures cannot qualify a workflow.' }
 $seen = @{}
 foreach ($log in ($logs | Select-Object -Last 10)) {
     $id = $log.Name.Split('.')[0]
@@ -49,6 +54,10 @@ foreach ($log in ($logs | Select-Object -Last 10)) {
         $result.BindingHash -cne $capture.BindingHash -or $capture.ProcessName -cne $ProcessName -or
         (Get-FileHash -LiteralPath $meta).Hash -cne $result.MetadataHash -or
         (Get-FileHash -LiteralPath $image).Hash -cne $result.Hash) { throw "Invalid product evidence $id" }
+    if ($obs.PackageHash -cne $PackageHash.ToUpperInvariant() -or $capture.Machine -cne $Machine -or $capture.Workflow -cne $Workflow -or
+        $capture.PackageHash -cne $PackageHash.ToUpperInvariant() -or $capture.HostHash -cne $HostHash.ToUpperInvariant()) {
+        throw "Unexpected machine, workflow or build for $id"
+    }
     Assert-NativeImage $capture $image
     if ($review.Verdict -cne 'accepted' -or $review.Hash -cne $result.Hash -or
         [string]::IsNullOrWhiteSpace($review.Marker) -or $review.TypingUnaffected -isnot [bool] -or
@@ -58,4 +67,5 @@ foreach ($log in ($logs | Select-Object -Last 10)) {
     $seen.Add($result.Hash,$true)
     $seen.Add($review.Marker,$true)
 }
-[pscustomobject]@{Mode=$Mode; Session=$Session; ProcessName=$ProcessName; ReviewedTrials=10; AutomaticPromotion=$false}
+[pscustomobject]@{Mode=$Mode; Session=$Session; ProcessName=$ProcessName
+    Machine=$Machine; Workflow=$Workflow; PackageHash=$PackageHash; HostHash=$HostHash; ReviewedTrials=10; AutomaticPromotion=$false}

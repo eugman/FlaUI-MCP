@@ -5,6 +5,8 @@ param(
     [Parameter(Mandatory)][ValidateSet('remote','rdp','child')][string]$Mode,
     [Parameter(Mandatory)][ValidateRange(1,65535)][int]$Session,
     [Parameter(Mandatory)][guid]$Run,
+    [ValidatePattern('^[a-zA-Z0-9._-]{1,80}$')][string]$Workflow='adhoc',
+    [string]$HostBinary,
     [Parameter(Mandatory)][pscustomobject]$Profile,
     [Parameter(Mandatory)][string]$Fixture,
     [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$FixtureHash
@@ -31,12 +33,21 @@ if ($Run -eq [guid]::Empty -or $source -ne $Profile.Fixture -or
     (Get-FileHash -LiteralPath $source).Hash -ne $FixtureHash -or
     (Get-FileHash -LiteralPath $Profile.Manifest).Hash -cne $Profile.ManifestHash) { throw 'Fixture or manifest mismatch.' }
 if ($Mode -in 'remote','rdp' -and $env:COMPUTERNAME -ne 'eugene-gaming') { throw 'Unexpected destination.' }
+$hostHash = $null
+if ($Workflow -cne 'adhoc') {
+    if (!$HostBinary -or $HostBinary -notmatch '^[a-z]:\\') { throw 'Named workflows require a local host binary.' }
+    Assert-LocalItem $HostBinary
+    $HostBinary = (Resolve-Path -LiteralPath $HostBinary).ProviderPath
+    Assert-LocalItem $HostBinary
+    $hostHash = (Get-FileHash -LiteralPath $HostBinary).Hash
+}
 $folder = Join-Path $root 'bindings'
 [IO.Directory]::CreateDirectory($folder) | Out-Null
 Assert-LocalItem $folder
 $file = Join-Path $folder ($Run.ToString('N')+'.json')
 $binding = [ordered]@{
     Dependencies = $Profile.Dependencies
+    Workflow = $Workflow; HostBinary = $HostBinary; HostHash = $hostHash
     Run = $Run; Machine = [Environment]::MachineName; Mode = $Mode.ToLowerInvariant(); Session = $Session
     ProcessId = $Profile.ProcessId; ProcessName = $Profile.ProcessName; StartedTicks = $Profile.StartedTicks
     Window = $Profile.Window; Title = $Profile.Title; Manifest = $Profile.Manifest; ManifestHash = $Profile.ManifestHash

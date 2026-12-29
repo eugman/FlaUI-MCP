@@ -35,7 +35,7 @@ internal static class RdpDesktop
             && text.ToString().Equals("Default", StringComparison.OrdinalIgnoreCase);
     }
 
-    // An unlocked RDP desktop can be idle with no foreground HWND.
+    // All modes require an unlocked Default desktop. An idle desktop can have no foreground HWND.
     internal static bool Available(int session)
     {
         const uint readObjects = 1;

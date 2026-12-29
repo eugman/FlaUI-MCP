@@ -222,6 +222,7 @@ internal static class Program
         CheckChildProbe();
         Inspection.ValidateOffline();
         Jobs.TestPath();
+        Jobs.TestLifecycle();
         var job = new Jobs(location);
         var run = Guid.NewGuid();
         var request = new Request(Version, "status", run, location);
@@ -315,8 +316,7 @@ internal sealed record Location(string Mode, int Session, uint Parent = 0)
             "remote" or "rdp" => Connection.Remote(Mode, Session),
             _ => false,
         };
-        var available = Mode == "rdp" ? RdpDesktop.Available(Session) : Win32Desktop.GetForegroundWindow() != 0;
-        if (!isolated || !available)
+        if (!isolated || !RdpDesktop.Available(Session))
         {
             throw new InvalidOperationException("Isolation unavailable");
         }

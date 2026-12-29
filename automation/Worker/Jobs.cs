@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using FlaUI.Mcp.Core;
@@ -6,12 +5,11 @@ using FlaUI.Mcp.Tools;
 
 namespace IsolatedWorker;
 
-internal sealed class Jobs(Location location, string? inspectionProcess = null)
+internal sealed partial class Jobs(Location location, string? inspectionProcess = null)
 {
     private readonly object gate = new();
-    private CancellationTokenSource? running;
+    private RunLifetime? running;
     private Guid active;
-    private long heartbeat;
 
     internal static void TestPath()
     {
@@ -22,7 +20,10 @@ internal sealed class Jobs(Location location, string? inspectionProcess = null)
         }
     }
 
-    private string Folder(Guid run) => Path.Combine(Program.Home, run.ToString("N"));
+    private Action<string> Log { get; init; } = Console.Error.WriteLine;
+    private string Home { get; init; } = Program.Home;
+
+    private string Folder(Guid run) => Path.Combine(Home, run.ToString("N"));
 
     private Reply Report(Guid id, string state, string? detail = null) =>
         new(location.Mode, location.Session, id, state, detail);
@@ -79,9 +80,9 @@ internal sealed class Jobs(Location location, string? inspectionProcess = null)
             }
 
             active = id;
-            Interlocked.Exchange(ref heartbeat, Environment.TickCount64);
-            running = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            _ = Task.Run(() => Run(request, path, running.Token));
+            running = new RunLifetime(() => Environment.TickCount64);
+            // Install the observer synchronously before acknowledging the run.
+            _ = Run(request, path, running);
             return Report(id, "running");
         }
     }
@@ -108,7 +109,7 @@ internal sealed class Jobs(Location location, string? inspectionProcess = null)
         return Report(id, running == null ? "idle" : "busy");
     }
 
-    private Reply ActiveRequest(Request request, CancellationTokenSource lifetime)
+    private Reply ActiveRequest(Request request, RunLifetime lifetime)
     {
         if (request.Operation == "cancel")
         {
@@ -117,28 +118,25 @@ internal sealed class Jobs(Location location, string? inspectionProcess = null)
 
         if (request.Operation == "result")
         {
-            Interlocked.Exchange(ref heartbeat, Environment.TickCount64);
+            lifetime.Refresh();
         }
 
         return Report(request.Run, "running");
     }
 
-    private async Task Run(Request request, string folder, CancellationToken token)
+    private async Task Run(Request request, string folder, RunLifetime lifetime)
     {
+        var token = lifetime.Token;
         var id = request.Run;
         Reply reply;
         try
         {
             using var input = new PhysicalInputObserver();
-            var initial = input.Sequence;
             void Check()
             {
                 token.ThrowIfCancellationRequested();
                 location.Require();
-                if (input.Sequence != initial || Environment.TickCount64 - Interlocked.Read(ref heartbeat) > 10000)
-                {
-                    throw new InvalidOperationException("Input detected or coordinator lost");
-                }
+                lifetime.Check(input.Sequence);
             }
 
             await Task.Delay(2000, token);
@@ -166,8 +164,10 @@ internal sealed class Jobs(Location location, string? inspectionProcess = null)
             }
             else
             {
-                reply = await Exercise(folder, Check, policy, token, id);
+                reply = await Exercise(folder, Check, policy, id, token);
             }
+
+            Check();
         }
         catch (Exception ex)
         {
@@ -187,8 +187,8 @@ internal sealed class Jobs(Location location, string? inspectionProcess = null)
         string folder,
         Action check,
         ExecutionPolicy policy,
-        CancellationToken token,
-        Guid id
+        Guid id,
+        CancellationToken token
     )
     {
         using var fixture = new Fixture(folder, check);
@@ -217,21 +217,38 @@ internal sealed class Jobs(Location location, string? inspectionProcess = null)
                 MetadataHash = null,
             };
 
+    internal static void WriteReceipt<T>(string folder, string name, T record)
+    {
+        var staging = Path.Combine(folder, name + ".partial");
+        using (var file = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            JsonSerializer.Serialize(file, record);
+            file.Flush(true);
+        }
+
+        File.Move(staging, Path.Combine(folder, name + ".json"));
+    }
+
     private void Publish(string folder, Reply reply)
     {
-        try
+        lock (gate)
         {
-            var staging = Path.Combine(folder, "result.partial");
-            File.WriteAllText(staging, JsonSerializer.Serialize(reply));
-            File.Move(staging, Path.Combine(folder, "result.json"));
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            Console.Error.WriteLine(error.Message);
-        }
-        finally
-        {
-            lock (gate)
+            try
+            {
+                // Serialize cancellation and terminal publication. A failed write leaves
+                // the original reservation in place, so a retry cannot launch another app.
+                if (running!.Expired)
+                {
+                    reply = Report(reply.Run, "pending", "Cancelled, timed out or coordinator lost");
+                }
+
+                WriteReceipt(folder, "result", reply);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Log(error.Message);
+            }
+            finally
             {
                 running?.Dispose();
                 running = null;
@@ -243,7 +260,7 @@ internal sealed class Jobs(Location location, string? inspectionProcess = null)
 internal sealed class Fixture(string folder, Action check) : IDisposable
 {
     private readonly AutomationHost host = new(new ProcessPolicy(["WinFormsTestApp"]));
-    private Process? app;
+    private OwnedFixture? owned;
     private string? handle;
     internal string? Hash { get; private set; }
     internal string? MetadataHash { get; private set; }
@@ -260,15 +277,16 @@ internal sealed class Fixture(string folder, Action check) : IDisposable
                 var window = host.Sessions.GetWindow(handle!)!;
                 var button = window.FindFirstDescendant(cf => cf.ByAutomationId("ClickMeButton"));
                 var counter = window.FindFirstDescendant(cf => cf.ByAutomationId("ClickCountLabel"));
-                if (counter.Name != "Click count: 0" || button.Properties.ProcessId.Value != app!.Id)
+                if (counter?.Name != "Click count: 0" || button?.Properties.ProcessId.Value != owned!.App.Id)
                 {
                     throw new InvalidOperationException("Unexpected fixture state");
                 }
 
                 host.Sessions.Automation.NativeAutomation2.AutoSetFocus = 0;
+                var pattern = button.Patterns.Invoke.Pattern;
                 host.Sessions.GetInputTarget(handle!).EnsureAlive();
                 check();
-                button.Patterns.Invoke.Pattern.Invoke();
+                pattern.Invoke();
                 while (counter.Name != "Click count: 1")
                 {
                     await Task.Delay(100, token);
@@ -289,7 +307,11 @@ internal sealed class Fixture(string folder, Action check) : IDisposable
                 }
 
                 Hash = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(path, token)));
-                File.WriteAllText(Path.Combine(folder, "capture.json"), reply.CaptureMetadata.Value.GetRawText());
+                await File.WriteAllTextAsync(
+                    Path.Combine(folder, "capture.json"),
+                    reply.CaptureMetadata.Value.GetRawText(),
+                    token
+                );
                 var file = Path.Combine(folder, "capture.json");
                 MetadataHash = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(file, token)));
                 return new(
@@ -306,12 +328,8 @@ internal sealed class Fixture(string folder, Action check) : IDisposable
 
     private async Task Launch(CancellationToken token)
     {
-        var exe = Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "..", "WinFormsTestApp", "WinFormsTestApp.exe")
-        );
-        var info = new ProcessStartInfo(exe) { UseShellExecute = false };
-        info.Environment.Remove("FLAUI_ISOLATION_FIXTURE");
-        app = Process.Start(info) ?? throw new InvalidOperationException("No process");
+        owned = new OwnedFixture(folder, check, token);
+        var app = owned.App;
         while (app.MainWindowHandle == 0)
         {
             await Task.Delay(100, token);
@@ -319,31 +337,18 @@ internal sealed class Fixture(string folder, Action check) : IDisposable
             check();
         }
 
-        using (var self = Process.GetCurrentProcess())
-        {
-            if (app.SessionId != self.SessionId)
-            {
-                throw new InvalidOperationException("Wrong session");
-            }
-        }
-
         handle = host.Sessions.RegisterNativeWindow(app.MainWindowHandle, app.Id);
     }
 
     public void Dispose()
     {
-        host.Dispose();
-        if (app == null)
+        try
         {
-            return;
+            owned?.Dispose();
         }
-
-        using (app)
+        finally
         {
-            if (!app.HasExited)
-            {
-                app.Kill();
-            }
+            host.Dispose();
         }
     }
 }

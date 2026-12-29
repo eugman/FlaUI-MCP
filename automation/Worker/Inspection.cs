@@ -20,7 +20,10 @@ internal sealed record Binding(
     string Fixture,
     string FixtureHash,
     DateTimeOffset Expires,
-    Dictionary<string, string>? Dependencies = null
+    Dictionary<string, string>? Dependencies = null,
+    string Workflow = "adhoc",
+    string? HostBinary = null,
+    string? HostHash = null
 );
 
 internal static class BindingFiles
@@ -54,10 +57,23 @@ internal static class BindingFiles
         Require(Convert.ToHexString(SHA256.HashData(stream)) == hash);
     }
 
+    internal static string PackageHash()
+    {
+        var manifest = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "manifest.json"));
+        LocalFile(manifest);
+        using var file = File.OpenRead(manifest);
+        return Convert.ToHexString(SHA256.HashData(file));
+    }
+
     internal static void CheckFiles(Binding b)
     {
         VerifyFile(b.Fixture, b.FixtureHash);
         VerifyFile(b.Manifest, b.ManifestHash);
+        if (b.Workflow != "adhoc")
+        {
+            VerifyFile(b.HostBinary!, b.HostHash!);
+        }
+
         foreach (var pair in b.Dependencies ?? [])
         {
             VerifyFile(pair.Key, pair.Value);
@@ -89,6 +105,9 @@ internal sealed class Inspection(
     private static void Validate(Binding b, Request r, string machine, DateTimeOffset now)
     {
         Require(b.Run != Guid.Empty);
+        Require(b.Workflow is { Length: > 0 and <= 80 });
+        Require(b.Workflow.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.'));
+        Require(b.Workflow == "adhoc" || (b.HostBinary != null && ValidHash(b.HostHash)));
         Require(b.Run == r.Run && b.Machine == machine && b.Session == r.Target.Session && b.Mode == r.Target.Mode);
         Require(b.Expires > now && b.Expires <= now.AddMinutes(10) && ValidHash(b.ManifestHash));
         Require(b.ProcessId > 0 && b.StartedTicks > 0 && b.Window != 0 && !string.IsNullOrWhiteSpace(b.ProcessName));
@@ -170,6 +189,10 @@ internal sealed class Inspection(
                 request.Run,
                 request.BindingHash,
                 b.ProcessName,
+                b.Machine,
+                b.Workflow,
+                b.HostHash,
+                PackageHash = BindingFiles.PackageHash(),
                 b.Window,
                 b.StartedTicks,
                 frame = reply.CaptureMetadata,
@@ -222,9 +245,22 @@ internal sealed class Inspection(
         TestPublication(r);
         var b = Sample(r, now);
         Validate(b, r, "test", now);
+        CheckInvalid(b, r, now);
+    }
+
+    private static void CheckInvalid(Binding b, Request r, DateTimeOffset now)
+    {
         foreach (
             var bad in new[]
             {
+                b with
+                {
+                    Workflow = "qualification",
+                },
+                b with
+                {
+                    Workflow = "bad workflow",
+                },
                 b with
                 {
                     Session = 1,

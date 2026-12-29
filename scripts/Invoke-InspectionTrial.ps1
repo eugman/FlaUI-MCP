@@ -19,6 +19,7 @@ $log = Join-Path $directory ($Run.ToString('N')+'.observation.json')
 [IO.Directory]::CreateDirectory($directory) | Out-Null
 $job = @{Mode=$Mode; Session=$Session; Run=$Run; Operation=$Operation; ChildPackage=$local; EvidenceDirectory=$directory}
 if ($BindingHash) { $job.BindingHash=$BindingHash }
+$packageHash = (Get-FileHash -LiteralPath (Join-Path $local 'manifest.json')).Hash
 $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $local 'Worker\Worker.exe'),"observe $Run")
 $start.UseShellExecute = $false
 $start.CreateNoWindow = $true
@@ -37,7 +38,11 @@ try {
             $observer.StandardInput.WriteLine('stop')
             if (!$observer.WaitForExit(10000)) { throw 'Parent observation timed out. Inspect the run without replay.' }
             $line = $observer.StandardOutput.ReadLine()
-            if ($line) { $stream.Write([Text.Encoding]::UTF8.GetBytes($line)) }
+            if ($line) {
+                $observed = $line | ConvertFrom-Json -AsHashtable
+                $observed.PackageHash = $packageHash
+                $stream.Write([Text.Encoding]::UTF8.GetBytes(($observed | ConvertTo-Json -Compress)))
+            }
         }
     } finally {
         $stream.Dispose()
@@ -52,5 +57,11 @@ if (!$sample -or [guid]$sample.Run -ne $Run -or !$sample.Stable) { throw "Unstab
 $receipt = Join-Path $directory ($Run.ToString('N')+'/result.json')
 if ($result.Status -cne 'unverified' -or !$result.Hash -or !$result.MetadataHash -or !(Test-Path -LiteralPath $receipt -PathType Leaf)) {
     throw "Trial produced no complete evidence. Inspect run $Run and its $($result.Status) result without replay."
+}
+if ($Operation -eq 'inspect') {
+    $capture = Get-Content -LiteralPath (Join-Path (Split-Path $receipt -Parent) 'capture.json') -Raw | ConvertFrom-Json
+    if ($capture.PackageHash -cne $packageHash) {
+        throw "Worker and observer packages differ. Inspect run $Run without replay."
+    }
 }
 [pscustomobject]@{Result=$result;Observation=$sample;ReviewRequired=$true}

@@ -100,7 +100,7 @@ internal static class Connection
     internal static int Probe(string mode, int session)
     {
         RequireActive(session);
-        if (!Remote(mode, session) || (mode == "rdp" && !Unlocked(session)))
+        if (!Remote(mode, session) || !Unlocked(session))
         {
             throw new InvalidOperationException("Wrong machine, session owner or transport");
         }
@@ -146,7 +146,7 @@ internal static class Connection
     {
         if (!Ready(2, 1, 2, 0, 1) || Ready(2, 1, 2, 0, 0) || Ready(2, 1, 2, 4, 1) || Ready(2, 1, 1, 0, 1))
         {
-            throw new InvalidOperationException("Wrong RDP lock-state decision");
+            throw new InvalidOperationException("Wrong session lock-state decision");
         }
 
         if (Matches("rdp", 2, uint.MaxValue, 2, "test", "test") || Matches("rdp", 2, 0, 2, "test", "test"))

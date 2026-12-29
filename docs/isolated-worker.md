@@ -58,6 +58,8 @@ $job.Run
 
 Set $evidence to a private review directory before dispatch. Use the same parameters with -Operation cancel or -Operation result to recover. Check Status even on normal script return. The worker CLI returns exit 2 for blocked, failed or pending results. A transport failure or pending result means the action may have happened. Inspect the original run before taking further action. Cancellation is cooperative and cannot preempt a stuck native call. Keep incomplete transfers separate. Verify the pixels and app state manually even when hashes match.
 
+A heartbeat gap of ten seconds cancels the run permanently. A stalled UI Automation call can keep the worker busy even after its owned fixture terminates. Preserve the run and owner.json, inspect the recorded identity and result, and stop only the matching test worker before provisioning a fresh worker. Never replay an uncertain operation.
+
 Stop the worker after the run. For remote tests verify the task action and ownership, stop and unregister only the newly created FlaUI-Fixture-<session> task, then remove the staged package after retaining required evidence. For child tests exit the fixture and worker and log off only the test child. Close the viewer, verify no child remains and restore the recorded setting with set-child-session.ps1 if changed. Remove the temporary package.
 
 ## Inspect an owned product window
@@ -70,14 +72,14 @@ The trusted operator selects one process name at worker startup. For a remote ta
 | 2 | TabularEditor3 | Active offline run, local model hash and title marker, explicit native HWND from the owned window |
 | 3 | CamtasiaStudio | Host-launched copied project with completed launch, no load errors and matching document title |
 
-Use a trusted run folder, an independent trusted fixture path and SHA-256 from preparation, and the exact expected native title. Never derive authorization from a newly discovered document or arbitrary manifest. The profile and binding scripts are trusted local code. Hashes establish consistency with the supplied inputs, not ownership or loaded document contents. Power BI also pins definition.pbir and definition.pbism. Other data files and media can change independently. The editor may hold unsaved state. Do not interrupt an active host or bypass its desktop lease to take a capture.
+Use a trusted run folder, an independent trusted fixture path and SHA-256 from preparation, and the exact expected native title. Never derive authorization from a newly discovered document or arbitrary manifest. The profile and binding scripts are trusted local code. Verify the selected host binary is the build that produced the run. Its digest alone cannot establish that relationship. Hashes establish consistency with the supplied inputs, not ownership or loaded document contents. Power BI also pins definition.pbir and definition.pbism. Other data files and media can change independently. The editor may hold unsaved state. Do not interrupt an active host or bypass its desktop lease to take a capture.
 
 ~~~powershell
 # On the worker, $product and $core point to the respective trusted checkouts.
 $params = @{RunDirectory=$ownedRun; Title=$expectedTitle}
 # For TE3 only, set $params.Window to the verified native HWND.
 $target = & "$product/scripts/Get-InspectionProfile.ps1" @params
-$request = & "$core/scripts/New-InspectionBinding.ps1" -Package $package -Mode remote -Session $sessionId -Run ([guid]::NewGuid()) -Profile $target -Fixture $trustedPath -FixtureHash $trustedHash
+$request = & "$core/scripts/New-InspectionBinding.ps1" -Package $package -Mode remote -Session $sessionId -Run ([guid]::NewGuid()) -Profile $target -Fixture $trustedPath -FixtureHash $trustedHash -Workflow $workflow -HostBinary $hostDll
 $request
 ~~~
 
@@ -90,10 +92,10 @@ $job = @{Mode='remote'; Session=$sessionId; Run=$request.Run; BindingHash=$reque
 
 The parent observer records changes to foreground, focus, cursor, clipboard sequence and desktop membership. It rejects unreliable samples and gaps over 250 ms. It checks retrospectively. A short disturbance can escape sampling, deliberate pointer movement counts as instability, and a disconnected request can outlive the monitor. Keep the pointer stationary during this supervised test and check typing independently. Stop on any failed trial. Preserve its observation file and query the same run for recovery. Never treat an empty observation, clean samples alone, or an unreviewed image as a pass.
 
-Use one private directory per workflow, machine, build and session. Review fixture.png and capture.json in each run folder against a unique expected visual marker. Only after checking typing and image freshness, write review.json there with Run, Hash from the result, Marker, Verdict ("accepted") and TypingUnaffected (boolean true). Run the following to check the most recent ten logs in modification-time order.
+For qualification, choose a versioned workflow identifier such as pbi-five-pages-v1 before starting. Supply the actual product host assembly path in HostBinary. Its hash is checked when the binding is read and at capture. Use the trusted original package manifest hash and host assembly hash from deployment when checking a series. The capture records the worker machine, workflow, host assembly hash and package manifest hash. Ad hoc bindings remain usable for diagnostics only. Keep separate private directories for each workflow, machine, build and session. Review fixture.png and capture.json in each run folder against a unique expected visual marker. Only after checking typing and image freshness, write review.json there with Run, Hash from the result, Marker, Verdict ("accepted") and TypingUnaffected (boolean true). Run the following to check the most recent ten logs in modification-time order.
 
 ~~~powershell
-./scripts/Test-InspectionSeries.ps1 -EvidenceDirectory $evidence -Mode remote -Session $sessionId -ProcessName $targetProcess
+./scripts/Test-InspectionSeries.ps1 -EvidenceDirectory $evidence -Mode remote -Session $sessionId -ProcessName $targetProcess -Machine $machine -Workflow $workflow -PackageHash $manifestHash -HostHash $hostHash
 ~~~
 
 This local consistency check trusts the review records and directory history. It never enables automation. Keep trial evidence private. The same product profile scripts can be tested offline with scripts/Test-InspectionProfile.ps1 in each product repo. To exercise a disposable packaged worker too, supply -BindingScript pointing to Core's New-InspectionBinding.ps1 and -WorkerPackage pointing to a scratch package. These tests add synthetic bindings, so use a separate fresh package for deployment.
