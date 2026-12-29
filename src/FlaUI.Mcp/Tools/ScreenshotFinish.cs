@@ -22,6 +22,7 @@ public partial class ScreenshotTool
         {
             shot.Desktop = DesktopMembership.Read(shot.TargetHwnd);
         }
+
         var judgement = Judge(request, shot);
         if (judgement.Verdict.Refusal is { } refusal)
         {
@@ -72,8 +73,7 @@ public partial class ScreenshotTool
             return result;
         }
 
-        Annotate(result, request, shot, bytes, judgement, located);
-        return result;
+        return Annotate(result, request, shot, bytes, judgement, located);
     }
 
     private ShotJudgement Judge(ShotRequest request, Shot shot)
@@ -192,7 +192,7 @@ public partial class ScreenshotTool
     }
 
     /// <summary>Add the metadata block: method, bounds, sizes, DPI and occlusion flags, located refs.</summary>
-    private void Annotate(
+    private McpToolResult Annotate(
         McpToolResult result,
         ShotRequest request,
         Shot shot,
@@ -240,6 +240,8 @@ public partial class ScreenshotTool
             located,
             screenFallback = shot.Method == "screen-fallback",
         };
-        result.Content.Add(new McpContent { Text = JsonSerializer.Serialize(metadata, McpProtocol.JsonOptions) });
+        var details = JsonSerializer.SerializeToElement(metadata, McpProtocol.JsonOptions);
+        result.Content.Add(new McpContent { Text = details.GetRawText() });
+        return result with { CaptureMetadata = details };
     }
 }

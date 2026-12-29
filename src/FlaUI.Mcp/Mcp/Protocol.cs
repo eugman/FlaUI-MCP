@@ -193,6 +193,10 @@ public record McpToolCallParams
 
 public record McpToolResult
 {
+    /// <summary>In-process access to screenshot metadata already carried in the wire content.</summary>
+    [JsonIgnore]
+    public System.Text.Json.JsonElement? CaptureMetadata { get; init; }
+
     [JsonIgnore]
     public Core.ToolOutcome? Outcome { get; init; }
 

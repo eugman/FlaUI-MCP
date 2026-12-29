@@ -65,17 +65,28 @@ public class SnapshotTool : ToolBase
             );
         }
 
-        var handle = GetStringArgument(arguments, "handle");
         var depth = 10;
         if (
             arguments is { } supplied
-            && supplied.TryGetProperty("maxDepth", out var maxDepth)
-            && (maxDepth.ValueKind != JsonValueKind.Number || !maxDepth.TryGetInt32(out depth) || depth is < 1 or > 64)
+            && supplied.TryGetProperty("maxDepth", out var value)
+            && !TryDepth(value, out depth)
         )
         {
             return Task.FromResult(ErrorResult(RefusalCodes.InvalidArguments, "maxDepth must be between 1 and 64"));
         }
 
+        return Capture(arguments, depth);
+    }
+
+    private static bool TryDepth(JsonElement value, out int depth)
+    {
+        depth = 0;
+        return value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out depth) && depth is >= 1 and <= 64;
+    }
+
+    private Task<McpToolResult> Capture(JsonElement? arguments, int depth)
+    {
+        var handle = GetStringArgument(arguments, "handle");
         try
         {
             Window? window;

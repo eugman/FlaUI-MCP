@@ -623,16 +623,11 @@ public class SessionManager : IDisposable
 
             try
             {
-                if (
-                    !DesktopMembership.Include(
-                        info.IsCloaked,
-                        InspectOtherDesktops,
-                        () => DesktopMembership.Read(info.Hwnd)
-                    )
-                )
+                if (!Win32Desktop.IncludeWindow(info, InspectOtherDesktops))
                 {
                     continue;
                 }
+
                 var handle = RegisterNativeWindow(info.Hwnd, info.ProcessId);
                 result.Add((handle, info.Title, processName));
             }

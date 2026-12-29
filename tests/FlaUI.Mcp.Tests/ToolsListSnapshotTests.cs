@@ -77,11 +77,13 @@ public sealed class ToolsListSnapshotTests
             {
                 Assert.True(fields!.Remove("maxDepth"));
             }
+
             if (item["name"]!.GetValue<string>() == "windows_batch")
             {
                 Assert.True(fields!["actions"]!["items"]!["properties"]!.AsObject().Remove("maxDepth"));
             }
         }
+
         var mouse = live.AsArray().Single(tool => tool!["name"]!.GetValue<string>() == "windows_mouse")!;
         var properties = mouse["inputSchema"]!["properties"]!.AsObject();
         // The right-button click is an intended new argument and tool description.

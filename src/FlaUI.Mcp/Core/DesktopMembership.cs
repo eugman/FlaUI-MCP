@@ -18,13 +18,17 @@ internal static class DesktopMembership
         {
             return "unknown";
         }
+
         try
         {
             var type = Type.GetTypeFromCLSID(new Guid("AA509086-5CA9-4C25-8F95-589D3C07B48A"), true)!;
             var manager = (IVirtualDesktopManager)Activator.CreateInstance(type)!;
-            return manager.IsWindowOnCurrentVirtualDesktop(hwnd, out var current) == 0
-                ? (current == 0 ? "other" : "current")
-                : "unknown";
+            if (manager.IsWindowOnCurrentVirtualDesktop(hwnd, out var current) != 0)
+            {
+                return "unknown";
+            }
+
+            return current == 0 ? "other" : "current";
         }
         catch (Exception ex)
             when (ex

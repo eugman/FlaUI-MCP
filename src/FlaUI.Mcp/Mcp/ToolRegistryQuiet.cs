@@ -10,23 +10,18 @@ public partial class ToolRegistry
     internal void RestrictToInspection() => inspectionOnly = true;
 
     private static bool Inspectable(string name) =>
-        name
-            is "windows_list_windows"
-                or "windows_snapshot"
-                or "windows_find"
-                or "windows_screenshot"
-                or "windows_operation_status";
+        name is "windows_list_windows" or "windows_operation_status" || NeedsHandle(name);
+
+    private static bool NeedsHandle(string name) =>
+        name is "windows_snapshot" or "windows_find" or "windows_screenshot";
 
     private static bool QuietRequest(string name, JsonElement? arguments)
     {
-        if (!Inspectable(name))
+        if (!NeedsHandle(name))
         {
-            return false;
+            return Inspectable(name);
         }
-        if (name is "windows_list_windows" or "windows_operation_status")
-        {
-            return true;
-        }
+
         if (
             arguments is not { ValueKind: JsonValueKind.Object } args
             || !args.TryGetProperty("handle", out var handle)
@@ -36,15 +31,21 @@ public partial class ToolRegistry
         {
             return false;
         }
-        return name != "windows_screenshot"
-            || (
-                args.TryGetProperty("strictNative", out var strict)
-                && strict.ValueKind == JsonValueKind.True
-                && !args.TryGetProperty("ref", out _)
-                && Disabled(args, "parkPointer")
-                && Disabled(args, "fullScreen")
-                && Disabled(args, "allowOccludedPixels")
-            );
+
+        return name != "windows_screenshot" || StrictWindow(args);
+    }
+
+    private static bool StrictWindow(JsonElement args)
+    {
+        if (!args.TryGetProperty("strictNative", out var strict) || strict.ValueKind != JsonValueKind.True)
+        {
+            return false;
+        }
+
+        return !args.TryGetProperty("ref", out _)
+            && Disabled(args, "parkPointer")
+            && Disabled(args, "fullScreen")
+            && Disabled(args, "allowOccludedPixels");
     }
 
     private static bool Disabled(JsonElement args, string key) =>
