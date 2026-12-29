@@ -52,7 +52,14 @@ public class ListWindowsTool : ToolBase
                 return Task.FromResult(TextResult(EmptyMessage(_policy)));
             }
 
-            var lines = windows.Select(w => $"- {w.handle}: \"{w.title}\" ({w.processName ?? "unknown"})");
+            var lines = windows.Select(w =>
+                $"- {w.handle}: \"{w.title}\" ({w.processName ?? "unknown"})"
+                + (
+                    _sessionManager.InspectOtherDesktops
+                        ? $" [desktop={DesktopMembership.Read(_sessionManager.GetWindowHwnd(w.handle))}]"
+                        : ""
+                )
+            );
 
             return Task.FromResult(TextResult(string.Join("\n", lines)));
         }

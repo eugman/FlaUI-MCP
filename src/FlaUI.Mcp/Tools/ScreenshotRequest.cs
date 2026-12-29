@@ -42,6 +42,18 @@ internal sealed class Shot
 /// <summary>Step 1 of windows_screenshot: resolve and check the request.</summary>
 public partial class ScreenshotTool
 {
+    /// <summary>Shared whole-window evidence contract for owned product sessions. No foreground pixel fallback.</summary>
+    public static object QuietWindow(string handle, string savePath) =>
+        new
+        {
+            handle,
+            savePath,
+            includeImage = false,
+            background = true,
+            strictNative = true,
+            includeMetadata = true,
+        };
+
     /// <summary>The request, or the refusal for a malformed or disallowed one; nothing is captured yet.</summary>
     private McpToolResult? ReadRequest(JsonElement? arguments, out ShotRequest request)
     {

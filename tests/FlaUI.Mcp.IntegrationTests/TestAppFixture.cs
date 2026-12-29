@@ -169,7 +169,7 @@ public class TestAppFixture : IAsyncLifetime
                     .Cast<System.Reflection.AssemblyConfigurationAttribute>()
                     .Single()
                     .Configuration,
-                "net8.0-windows",
+                "net10.0-windows",
                 $"{appName}.exe"
             ),
             Path.Combine(
@@ -179,7 +179,7 @@ public class TestAppFixture : IAsyncLifetime
                 appName,
                 "bin",
                 "Debug",
-                "net8.0-windows",
+                "net10.0-windows",
                 $"{appName}.exe"
             ),
             Path.Combine(
@@ -189,7 +189,7 @@ public class TestAppFixture : IAsyncLifetime
                 appName,
                 "bin",
                 "Release",
-                "net8.0-windows",
+                "net10.0-windows",
                 $"{appName}.exe"
             ),
         };

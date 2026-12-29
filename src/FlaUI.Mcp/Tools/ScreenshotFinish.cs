@@ -202,6 +202,10 @@ public partial class ScreenshotTool
         var metadata = new
         {
             method = shot.Method,
+            capturedUtc = DateTimeOffset.UtcNow,
+            targetHandle = request.Handle,
+            desktop = DesktopMembership.Read(shot.TargetHwnd),
+            nativeCapture = shot.Method == "native-window",
             sourceBounds = shot.SourceBounds is { } b
                 ? new
                 {

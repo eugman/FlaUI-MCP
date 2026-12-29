@@ -20,8 +20,9 @@ if (int.TryParse(Environment.GetEnvironmentVariable("FLAUI_MCP_KEEP_AWAKE_SECOND
     keepAwakeSeconds = configuredSeconds;
 }
 
+var quiet = Environment.GetEnvironmentVariable("FLAUI_MCP_QUIET") == "1";
 using var keepAwake =
-    keepAwakeSeconds > 0
+    !quiet && keepAwakeSeconds > 0
         ? KeepAwake.CreateDisplayKeepAwake(
             TimeSpan.FromSeconds(keepAwakeSeconds),
             "FlaUI-MCP is driving Windows UI automation"
@@ -36,6 +37,13 @@ using var host = new AutomationHost(
 );
 
 var toolRegistry = host.Tools;
+if (quiet)
+{
+    host.Sessions.Automation.NativeAutomation2.AutoSetFocus = 0;
+    toolRegistry.RestrictToInspection();
+    host.Sessions.InspectOtherDesktops =
+        processPolicy.IsRestricted && Environment.GetEnvironmentVariable("FLAUI_MCP_OTHER_DESKTOPS") == "1";
+}
 
 // Create and run MCP server
 var server = new McpServer(toolRegistry);

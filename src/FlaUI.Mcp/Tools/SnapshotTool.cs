@@ -10,7 +10,7 @@ namespace FlaUI.Mcp.Tools;
 public class SnapshotTool : ToolBase
 {
     private readonly SessionManager _sessionManager;
-    private readonly SnapshotBuilder _snapshotBuilder;
+    private readonly ElementRegistry _elementRegistry;
     private readonly PendingInvokeTracker _invokeTracker;
 
     public SnapshotTool(
@@ -20,7 +20,7 @@ public class SnapshotTool : ToolBase
     )
     {
         _sessionManager = sessionManager;
-        _snapshotBuilder = new SnapshotBuilder(elementRegistry);
+        _elementRegistry = elementRegistry;
         _invokeTracker = invokeTracker ?? new PendingInvokeTracker();
     }
 
@@ -43,6 +43,10 @@ public class SnapshotTool : ToolBase
         [ToolDoc("Window handle from windows_launch or windows_list_windows. If omitted, uses the foreground window.")]
         public string? Handle { get; init; }
 
+        [ToolRange(1, Maximum = 64)]
+        [ToolDoc("Maximum tree depth (default 10). Node and character budgets still apply.")]
+        public int? MaxDepth { get; init; }
+
         [ToolRange(1, Maximum = 100000)]
         [ToolDoc("Client-side node budget (default 3000); cannot interrupt a blocking provider call.")]
         public int? MaxNodes { get; init; }
@@ -62,6 +66,11 @@ public class SnapshotTool : ToolBase
         }
 
         var handle = GetStringArgument(arguments, "handle");
+        var depth = GetArgument<int?>(arguments, "maxDepth") ?? 10;
+        if (depth is < 1 or > 64)
+        {
+            return Task.FromResult(ErrorResult(RefusalCodes.InvalidArguments, "maxDepth must be between 1 and 64"));
+        }
 
         try
         {
@@ -108,7 +117,8 @@ public class SnapshotTool : ToolBase
                 handle = _sessionManager.RegisterWindow(window);
             }
 
-            var snapshot = _snapshotBuilder.BuildSnapshot(
+            var builder = new SnapshotBuilder(_elementRegistry, depth);
+            var snapshot = builder.BuildSnapshot(
                 handle,
                 window,
                 GetArgument<int?>(arguments, "maxNodes") ?? 3000,

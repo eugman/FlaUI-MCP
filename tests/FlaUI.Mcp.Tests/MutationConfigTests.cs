@@ -41,6 +41,8 @@ public sealed class MutationConfigTests
         "Core/OperationContext.cs",
         "Mcp/McpServer.cs",
         "Mcp/McpLineTransport.cs",
+        "Core/DesktopMembership.cs",
+        "Mcp/ToolRegistryQuiet.cs",
         "Mcp/ToolRegistry.cs",
         "Mcp/ToolRegistryOutcomeFailure.cs",
         "Mcp/ToolRegistrySchemas.cs",

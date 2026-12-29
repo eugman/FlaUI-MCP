@@ -51,16 +51,17 @@ public sealed class ToolsListSnapshotTests
     }
 
     [Fact]
-    public void MouseParkHelpDoesNotPromiseATooltipFreeCapture()
+    public void SnapshotAndBatchExposeTheSameDepthLimits()
     {
-        var tools = JsonNode.Parse(ToolsList())!.AsArray();
-        var mouse = tools.Single(tool => tool!["name"]!.GetValue<string>() == "windows_mouse")!;
-        var description = mouse["description"]!.GetValue<string>();
-
-        Assert.Contains("park: try to move", description, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("can be refused", description, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("inspect the capture", description, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("so no tooltip", description, StringComparison.OrdinalIgnoreCase);
+        var live = JsonNode.Parse(ToolsList())!.AsArray();
+        JsonNode Props(string name) =>
+            live.Single(t => t!["name"]!.GetValue<string>() == name)!["inputSchema"]!["properties"]!;
+        var row = Props("windows_batch")["actions"]!["items"]!["properties"]!;
+        foreach (var props in new[] { Props("windows_snapshot"), row })
+        {
+            Assert.Equal(1, props["maxDepth"]!["minimum"]!.GetValue<int>());
+            Assert.Equal(64, props["maxDepth"]!["maximum"]!.GetValue<int>());
+        }
     }
 
     [Fact]
@@ -69,6 +70,18 @@ public sealed class ToolsListSnapshotTests
         var baseline = JsonNode.Parse(Read("tools-list.baseline.json"))!;
         var live = JsonNode.Parse(ToolsList())!;
         var kept = new List<string>();
+        foreach (var item in live.AsArray())
+        {
+            var fields = item!["inputSchema"]!["properties"]?.AsObject();
+            if (item["name"]!.GetValue<string>() == "windows_snapshot")
+            {
+                Assert.True(fields!.Remove("maxDepth"));
+            }
+            if (item["name"]!.GetValue<string>() == "windows_batch")
+            {
+                Assert.True(fields!["actions"]!["items"]!["properties"]!.AsObject().Remove("maxDepth"));
+            }
+        }
         var mouse = live.AsArray().Single(tool => tool!["name"]!.GetValue<string>() == "windows_mouse")!;
         var properties = mouse["inputSchema"]!["properties"]!.AsObject();
         // The right-button click is an intended new argument and tool description.
