@@ -22,7 +22,12 @@ internal static class NativeWindowCapture
     }
 
     /// <summary>Capture by native handle only; never calls UI Automation, so it works while a provider is unresponsive.</summary>
-    public static bool TryCaptureHwnd(nint hwnd, out byte[] imageData, out string? failureReason)
+    public static bool TryCaptureHwnd(
+        nint hwnd,
+        out byte[] imageData,
+        out string? failureReason,
+        bool requireDetail = false
+    )
     {
         imageData = Array.Empty<byte>();
         failureReason = null;
@@ -66,7 +71,7 @@ internal static class NativeWindowCapture
                 graphics.ReleaseHdc(hdc);
             }
 
-            if (IsBlankOrNearlyBlank(bitmap))
+            if (IsBlankOrNearlyBlank(bitmap) || (requireDetail && !HasDetail(bitmap)))
             {
                 failureReason = "PrintWindow produced a blank image";
                 return false;
@@ -82,6 +87,29 @@ internal static class NativeWindowCapture
             failureReason = ex.Message;
             return false;
         }
+    }
+
+    /// <summary>Reject uniform frames and isolated bright pixels for strict whole-window evidence.</summary>
+    internal static bool HasDetail(Bitmap bitmap)
+    {
+        var colors = new Dictionary<int, int>();
+        var visible = 0;
+        var largest = 0;
+        for (var y = 0; y < bitmap.Height; y += Math.Max(1, (bitmap.Height + 31) / 32))
+        {
+            for (var x = 0; x < bitmap.Width; x += Math.Max(1, (bitmap.Width + 31) / 32))
+            {
+                var pixel = bitmap.GetPixel(x, y);
+                if (pixel.A == 0)
+                    continue;
+                var color = pixel.ToArgb() & 0xF8F8F8;
+                colors[color] = colors.GetValueOrDefault(color) + 1;
+                largest = Math.Max(largest, colors[color]);
+                if (++visible - largest >= 4)
+                    return true;
+            }
+        }
+        return false;
     }
 
     internal static bool IsBlankOrNearlyBlank(Bitmap bitmap)

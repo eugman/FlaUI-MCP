@@ -24,6 +24,10 @@ internal sealed record ShotRequest(
 /// <summary>What the capture found out along the way: how it read the pixels, from where, and the park.</summary>
 internal sealed class Shot
 {
+    public DateTimeOffset CapturedUtc { get; set; }
+    public string Desktop { get; set; } = "unknown";
+    public InputTarget? Identity { get; set; }
+
     public string Method { get; set; } = "screen-uia-bounds";
 
     public System.Drawing.Rectangle? SourceBounds { get; set; }

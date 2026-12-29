@@ -66,8 +66,12 @@ public class SnapshotTool : ToolBase
         }
 
         var handle = GetStringArgument(arguments, "handle");
-        var depth = GetArgument<int?>(arguments, "maxDepth") ?? 10;
-        if (depth is < 1 or > 64)
+        var depth = 10;
+        if (
+            arguments is { } supplied
+            && supplied.TryGetProperty("maxDepth", out var maxDepth)
+            && (maxDepth.ValueKind != JsonValueKind.Number || !maxDepth.TryGetInt32(out depth) || depth is < 1 or > 64)
+        )
         {
             return Task.FromResult(ErrorResult(RefusalCodes.InvalidArguments, "maxDepth must be between 1 and 64"));
         }
