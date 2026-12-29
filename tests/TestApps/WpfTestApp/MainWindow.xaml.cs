@@ -12,8 +12,38 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        if (System.Environment.GetEnvironmentVariable("FLAUI_ISOLATION_FIXTURE") == "1")
+        {
+            StartMarker();
+            return;
+        }
+
         LoadGridData();
         LoadListData();
+    }
+
+    private void StartMarker()
+    {
+        Width = 390;
+        Height = 280;
+        var marker = new System.Windows.Controls.Border { Margin = new Thickness(45) };
+        Background = System.Windows.Media.Brushes.Black;
+        Content = marker;
+        var phase = 0;
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = System.TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) =>
+        {
+            phase++;
+            var color = System.Windows.Media.Color.FromRgb(
+                (byte)(32 + 48 * (phase % 4)),
+                (byte)(32 + 48 * (phase / 4 % 4)),
+                (byte)(32 + 48 * (phase / 16 % 4))
+            );
+            marker.Background = new System.Windows.Media.SolidColorBrush(color);
+            Title = "Isolation marker " + phase.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        };
+        Closed += (_, _) => timer.Stop();
+        timer.Start();
     }
 
     // Buttons tab

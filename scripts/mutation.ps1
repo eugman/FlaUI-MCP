@@ -30,7 +30,7 @@ $testApps = 'WinFormsTestApp', 'WpfTestApp'
 $parts = [ordered]@{
     guards = 'GuardedInput', 'GuardedInput.Foreground', 'GuardedDesktop', 'ProcessIntegrity', 'WindowMutation', 'ClickPoint', 'ClickHitTest', 'FocusRule', 'InteractionGrant', 'InteractionGrantObserve', 'InteractionGrantActivation', 'Heartbeat', 'MouseDriftFilter', 'InputTally', 'InteractionGrantDisplay', 'MutationGuard', 'ProcessPolicy', 'WindowsToolAdapter', 'HostPath', 'DesktopLease', 'AutomationRefusal', 'InputRefusal', 'WindowBaseline', 'Win32WindowEnumeration', 'Diagnostics'
     state = 'ElementRegistry', 'PendingInvokeTracker', 'OperationContext', 'WaitOutcome'
-    protocol = 'McpServer', 'McpLineTransport', 'ToolRegistry', 'ToolRegistryQuiet', 'DesktopMembership', 'ToolRegistryOutcomeFailure', 'ToolRegistrySchemas', 'ToolRegistryStrand', 'ToolRegistryObservers', 'ToolBase', 'ToolFacts', 'Proof'
+    protocol = 'McpServer', 'McpLineTransport', 'ToolRegistry', 'ToolRegistryQuiet', 'ExecutionPolicy', 'DesktopMembership', 'ToolRegistryOutcomeFailure', 'ToolRegistrySchemas', 'ToolRegistryStrand', 'ToolRegistryObservers', 'ToolBase', 'ToolFacts', 'Proof'
     pointer = 'ClickTool', 'ClickToolReplies', 'MouseTool', 'MouseToolReplies', 'MouseDrag', 'RefPoints', 'PointerActions'
     keyboard = 'KeyboardTargets', 'SendKeysTool', 'TypeTools', 'FillToolReplies', 'PasteTool', 'BatchTool'
 }

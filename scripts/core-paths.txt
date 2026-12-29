@@ -3,6 +3,7 @@ src/FlaUI.Mcp/
 tests/FlaUI.Mcp.Tests/
 tests/FlaUI.Mcp.IntegrationTests/
 tests/TestApps/
+scripts/test-isolation.ps1
 scripts/check.ps1
 scripts/check-core-untouched.ps1
 scripts/core-paths.txt

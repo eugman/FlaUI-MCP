@@ -29,5 +29,6 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\FlaUI.Mcp.Tests\IsolationEvidence.cs" Link="IsolationEvidence.cs" />
   </ItemGroup>
 </Project>
