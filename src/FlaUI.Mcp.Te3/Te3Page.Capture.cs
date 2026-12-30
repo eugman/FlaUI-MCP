@@ -22,7 +22,6 @@ public sealed partial class Te3Page
                 savePath = path,
                 includeImage = false,
                 background = target == null || target.Selector.RootOnly,
-                strictNative = target == null,
                 frame,
             }
         );

@@ -36,8 +36,9 @@ public class RunManifest
     public string? CurrentStep { get; set; }
     public string? ErrorDetails { get; set; }
 
-    /// <summary>Why a failure capture (failure.png, windows_find, failure-windows.json) is missing, one line each.</summary>
     public System.Text.Json.JsonElement? FailureCaptureMetadata { get; set; }
+
+    /// <summary>Why a failure capture (failure.png, windows_find, failure-windows.json) is missing, one line each.</summary>
     public List<string> DiagnosticNotes { get; set; } = [];
 
     /// <summary>The steps that went out without a read-back of their effect (InputTally.Unverified).</summary>
