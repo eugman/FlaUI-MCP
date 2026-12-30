@@ -8,7 +8,7 @@ You need Windows 10 or 11, the .NET 10 SDK (10.0.100 or later; see `global.json`
 pwsh scripts/setup.ps1
 ```
 
-This installs CSharpier and turns on the git hooks. The pre-commit hook checks formatting; the pre-push hook runs `pwsh scripts/check.ps1`. Hosted CI runs that full offline gate for pull requests and manual Build runs; a push to `main` runs a production Release build. The rules are described in [docs/code-quality.md](docs/code-quality.md).
+This installs CSharpier and turns on the git hooks. The pre-commit hook checks formatting; the pre-push hook runs `pwsh scripts/check.ps1`. The rules are described in [docs/code-quality.md](docs/code-quality.md).
 
 ## Tests
 
@@ -27,10 +27,6 @@ git fetch core
 git merge core/main
 ```
 
-A product repo never edits core-owned files (listed in `scripts/core-paths.txt`). `scripts/check-core-untouched.ps1` enforces this in its hooks and CI. Make the change here first, then merge it.
+A product repo never edits core-owned files (listed in `scripts/core-paths.txt`). `scripts/check-core-untouched.ps1` enforces this in its hooks. Make the change here first, then merge it.
 
 Keep this repository free of product-specific code and wording.
-
-## Releases
-
-The **Release** workflow builds x64 ZIPs. Push a version tag such as `v0.2.0`, or run the workflow by hand with an existing tag name; manual runs create a draft release by default.

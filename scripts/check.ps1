@@ -1,4 +1,4 @@
-# The full local gate, also run by the pre-push hook and by PR/manual CI: formatting, analyzers, no-focus tests.
+# The full local gate, also run by the pre-push hook: formatting, analyzers, no-focus tests.
 # Integration tests are excluded because they launch apps and take desktop focus.
 # -Mutation also runs mutation testing (scripts/mutation.ps1), which can take up to 45 minutes.
 # -IncludeLocalRecipes opts into compiling personal, gitignored recipes and tests.
@@ -34,11 +34,10 @@ function DebtCount($revision) {
     return $count
 }
 
-# The revision to compare with: CI passes DEBT_BASE (the previous push, or a pull request's base).
-# Locally it is the upstream branch, or for a new branch the point where it left the default branch.
+# The revision to compare with: the upstream branch, or for a new branch the point where it left the default branch.
 function DebtBase {
-    $candidates = @($env:DEBT_BASE, '@{upstream}', 'origin/HEAD')
-    foreach ($candidate in $candidates | Where-Object { $_ -and $_ -notmatch '^0+$' }) {
+    $candidates = @('@{upstream}', 'origin/HEAD')
+    foreach ($candidate in $candidates) {
         $resolved = git rev-parse -q --verify "$candidate^{commit}" 2>$null
         if ($resolved) {
             return git merge-base HEAD $resolved
@@ -73,7 +72,6 @@ Step 'Pre-commit hint quoting' { & ./scripts/test-pre-commit-quoting.ps1 }
 Step 'Staged blob fidelity' { & ./scripts/test-staged-blob.ps1 }
 Step 'Push tip identity' { & ./scripts/test-push-tip.ps1 }
 Step 'Formatter literal paths' { & ./scripts/test-format-literal-paths.ps1 }
-Step 'Release tag identity' { & ./scripts/test-release-tag.ps1 }
 Step 'Mutation worktree cleanup' { & ./scripts/test-mutation-worktree-cleanup.ps1 }
 Step 'Mutation worktree registration' { & ./scripts/test-mutation-worktree-registration.ps1 }
 Step 'Formatting (fix with: pwsh scripts/format.ps1)' { dotnet csharpier check . }

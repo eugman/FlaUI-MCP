@@ -17,7 +17,7 @@ $package = Join-Path $env:TEMP "flaui-validation/worker"
 ./scripts/test-child-session.ps1
 ~~~
 
-Use a fresh package directory. Only run this against a trusted local build. The self-test checks a local pipe and the refusal path. It provides no evidence of desktop isolation. Run scripts/review-upstream.ps1 to compare the reviewed revisions in scripts/upstreams.json. The weekly workflow reports changes without merging them. Advance a baseline only after reviewing the diff and tests.
+Use a fresh package directory. Only run this against a trusted local build. The self-test checks a local pipe and the refusal path. It provides no evidence of desktop isolation. Run scripts/review-upstream.ps1 to compare the reviewed revisions in scripts/upstreams.json. Advance a baseline only after reviewing the diff and tests.
 
 ## Supervised setup
 
