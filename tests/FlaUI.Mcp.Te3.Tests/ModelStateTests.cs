@@ -234,12 +234,12 @@ public sealed class ModelStateTests
             Text(null),
             Text("Ln 0	Col 0		INS"),
             Text("(Nothing selected)"),
-            Text("sp-demo-mcp@WORK-LAPTOP"),
+            Text("sp-demo-mcp@EXAMPLE-PC"),
             Panel("Button", "MCP Stopped", null),
         ]);
         Assert.Equal("recognized", state.Layout);
         Assert.Equal("(Nothing selected)", state.Selection);
-        Assert.Equal("sp-demo-mcp@WORK-LAPTOP", state.Connection);
+        Assert.Equal("sp-demo-mcp@EXAMPLE-PC", state.Connection);
         Assert.Equal("770 BP issues", state.BpaSummary);
     }
 

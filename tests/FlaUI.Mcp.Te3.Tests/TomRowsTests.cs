@@ -357,7 +357,7 @@ public sealed class TomRowsTests
             "",
             "Ln 0\tCol 0\t\tINS",
             "Column \"Brand\"",
-            "sp-demo-mcp@WORK-LAPTOP",
+            "sp-demo-mcp@EXAMPLE-PC",
             "MCP Stopped",
         ];
 

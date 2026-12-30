@@ -169,7 +169,7 @@ public sealed class NativeMcpPreflightRefusalTests
             LiveInitialize,
             "",
             Listing(WorkspaceTool()),
-            """{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"applicationVersion\":\"27.1.0.4\",\"modelTitle\":\"WORK-LAPTOP.scratch-model\",\"modelLoaded\":true,\"connectedToAnalysisServices\":true}"}]}}"""
+            """{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"applicationVersion\":\"27.1.0.4\",\"modelTitle\":\"EXAMPLE-PC.scratch-model\",\"modelLoaded\":true,\"connectedToAnalysisServices\":true}"}]}}"""
         );
 
         var result = await new NativeMcpPreflight(new HttpClient(handler)).Inspect(
@@ -177,12 +177,12 @@ public sealed class NativeMcpPreflightRefusalTests
                 new("http://localhost:42100/"),
                 "get_workspace_info",
                 "modelTitle",
-                "WORK-LAPTOP.scratch-model",
+                "EXAMPLE-PC.scratch-model",
                 CompatibleServer: LiveServer
             )
         );
 
-        Assert.Equal("WORK-LAPTOP.scratch-model", result.ModelIdentity);
+        Assert.Equal("EXAMPLE-PC.scratch-model", result.ModelIdentity);
         Assert.Equal("tabular-editor", result.ServerName);
         Assert.Equal("27.1.0.4", result.ServerVersion);
         Assert.Equal(4, handler.Calls);
