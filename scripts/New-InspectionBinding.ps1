@@ -32,7 +32,6 @@ foreach ($item in $root,$source,$Profile.Manifest) { Assert-LocalItem $item }
 if ($Run -eq [guid]::Empty -or $source -ne $Profile.Fixture -or
     (Get-FileHash -LiteralPath $source).Hash -ne $FixtureHash -or
     (Get-FileHash -LiteralPath $Profile.Manifest).Hash -cne $Profile.ManifestHash) { throw 'Fixture or manifest mismatch.' }
-if ($Mode -in 'remote','rdp' -and $env:COMPUTERNAME -ne 'eugene-gaming') { throw 'Unexpected destination.' }
 $hostHash = $null
 if ($Workflow -cne 'adhoc') {
     if (!$HostBinary -or $HostBinary -notmatch '^[a-z]:\\') { throw 'Named workflows require a local host binary.' }

@@ -2,7 +2,7 @@
 
 Protocol 2 supports a bundled WinForms exercise and optional strict inspection of one already running, owned synthetic application. The exercise launches the fixture, invokes a control, checks the counter and captures a PNG for review. Product inspection sends no input. There is no general command, product launch, navigation or editing operation. The shared execution policy can select an eligible location and block dependent steps while independent quiet work continues. The product hosts do not yet dispatch jobs to this worker.
 
-Windows Task View desktops share input. The local experiment uses a Windows child session with its own interactive desktop. Enabling it changes a machine setting. The remote experiment uses the existing SSH connection to eugene-gaming and its interactive console. Anyone sitting there could be interrupted. SSH alone cannot establish that the console is clear. No public listener is needed.
+Windows Task View desktops share input. The local experiment uses a Windows child session with its own interactive desktop. Enabling it changes a machine setting. The remote experiment uses an existing SSH connection to a second machine and its interactive console. Anyone sitting there could be interrupted. SSH alone cannot establish that the console is clear. No public listener is needed.
 
 ## Offline checks
 
@@ -24,18 +24,18 @@ Use a fresh package directory. Only run this against a trusted local build. The 
 Obtain separate machine setup and foreground approval before changing settings, opening a viewer or using an interactive console. Keep both packages under the control of the intended Windows user. The approval flags are operator acknowledgments. The worker trusts that user and cannot protect against arbitrary programs already running as that user.
 
 * For a local test, record the probe result. If disabled, run `./scripts/set-child-session.ps1 -Enabled $true -SetupApproved` with the required privileges. Launch the packaged Worker/Worker.exe with argument `viewer` in the parent. Recheck the probe for ChildSessionId. The viewer reports the observed session ID in its title. A zero exit code establishes only that an ID appeared. If Windows requests credentials, stop unattended setup and leave authentication to the operator. Inside the child, verify the session ID, assign $package to the same absolute path there and run `& (Join-Path $package 'Worker\Worker.exe') serve child $env:COMPUTERNAME $sessionId` from the same package. Stop if the viewer, login or UI isolation fails.
-* For the remote test, verify the SSH host key and reserve the console. Copy the fresh package over the existing private connection to an absent `$HOME\FlaUI-Worker` on eugene-gaming. Transfer the installer separately. From that account on the destination run `./install-interactive-worker.ps1 -Package "$HOME\FlaUI-Worker" -Session $sessionId -ManifestHash $trustedHash -SetupApproved` using the confirmed interactive console ID and the local manifest hash. The task runs once with limited privileges and a one-hour time limit. An existing task is left untouched. The installer checks for an active console before registration. A disconnected session fails this check. Confirm availability with the operator and verify worker status afterward.
+* For the remote test, verify the SSH host key and reserve the console. Copy the fresh package over the existing private connection to an absent `$HOME\FlaUI-Worker` on that machine. Transfer the installer separately. From that account on the destination type the intended machine name into $machine and run `./install-interactive-worker.ps1 -Package "$HOME\FlaUI-Worker" -Machine $machine -Session $sessionId -ManifestHash $trustedHash -SetupApproved` using the confirmed interactive console ID and the local manifest hash. The task runs once with limited privileges and a one-hour time limit. An existing task is left untouched. The installer checks for an active console before registration. A disconnected session fails this check. Confirm availability with the operator and verify worker status afterward.
 
 The probe reports ChildAbsent when Windows supplies the [no-child sentinel](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/nf-wtsapi32-wtsgetchildsessionid) with success or error 1168. The local Windows build returned the latter combination. Other failures prevent setup. Successful activation and desktop isolation still need live testing.
 
 ## Remote Desktop sessions
 
-Use mode `rdp` explicitly for an active RDP session on eugene-gaming. The default remote mode requires a physical console. Reserve the remote session for testing, leave the client connected, unlocked and restored, and disable clipboard and drive redirection in the client before connecting. The worker cannot guarantee which redirections a client has negotiated. Use private synthetic files only.
+Use mode `rdp` explicitly for an active RDP session on the remote machine. The default remote mode requires a physical console. Reserve the remote session for testing, leave the client connected, unlocked and restored, and disable clipboard and drive redirection in the client before connecting. The worker cannot guarantee which redirections a client has negotiated. Use private synthetic files only.
 
 Run quser on the destination and verify the session ID and user before deployment. Pass the same mode and ID to the installer, status, binding, trial and review scripts. For example, after staging a fresh verified package run on the destination
 
 ~~~powershell
-./install-interactive-worker.ps1 -Package "$HOME\FlaUI-Worker" -Session $sessionId -Mode rdp -ManifestHash $trustedHash -SetupApproved
+./install-interactive-worker.ps1 -Package "$HOME\FlaUI-Worker" -Machine $machine -Session $sessionId -Mode rdp -ManifestHash $trustedHash -SetupApproved
 ~~~
 
 The installer checks the active transport, user and RDP lock state. It registers a limited interactive task and verifies an idle response. A registration followed by a startup failure can leave a task to inspect and remove. The worker checks the session again at dispatch and during work. An unlocked RDP desktop can have no foreground window. In RDP mode the worker requires the Default input and thread desktops and an unlocked Windows session. A transition to the console invalidates the RDP route even if Windows keeps the session ID.
@@ -46,10 +46,10 @@ SSH runs in session 0. A short-lived SSH caller whose token has a different defa
 
 The following examples use physical console mode. For RDP replace every mode value of remote with rdp in dispatch, recovery, binding creation, trials and series validation. Never switch an existing run between transports.
 
-From the parent set $sessionId to the verified target ID. For a child use Mode child and add ChildPackage = $package to the parameters. Use a fresh GUID for each new exercise and retain it across recovery.
+From the parent set $sessionId to the verified target ID and $machine to the Windows name of the remote machine. SSH must reach it by that name, with its host key saved in known_hosts as that name plus `.local`. For a child use Mode child, replace Machine with ChildPackage = $package. Use a fresh GUID for each new exercise and retain it across recovery.
 
 ~~~powershell
-$job = @{ Mode = 'remote'; Session = $sessionId; Run = [guid]::NewGuid() }
+$job = @{ Mode = 'remote'; Machine = $machine; Session = $sessionId; Run = [guid]::NewGuid() }
 $job.Run
 ./scripts/invoke-worker.ps1 @job -Operation status
 # Only when idle, approved and supervised
@@ -86,7 +86,7 @@ $request
 Return only the run ID and binding hash through the private connection. Use them within five minutes, exactly once. Both sides must use the same mode. For child trials the parent and child must have the same absolute package path. Run the following on the parent under supervision with the local copy of the same build.
 
 ~~~powershell
-$job = @{Mode='remote'; Session=$sessionId; Run=$request.Run; BindingHash=$request.BindingHash}
+$job = @{Mode='remote'; Machine=$machine; Session=$sessionId; Run=$request.Run; BindingHash=$request.BindingHash}
 ./scripts/Invoke-InspectionTrial.ps1 @job -Operation inspect -LocalPackage $package -EvidenceDirectory $evidence -TestApproved
 ~~~
 

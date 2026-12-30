@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Package,
+    [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9-]*$')][string]$Machine,
     [Parameter(Mandatory)][ValidateRange(1,65535)][int]$Session,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ManifestHash,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$InspectionProcess,
@@ -10,7 +11,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (-not $SetupApproved) { throw 'Requires explicit setup approval.' }
-if ($env:COMPUTERNAME -ne 'eugene-gaming') { throw 'Wrong worker machine.' }
+if ($env:COMPUTERNAME -ne $Machine) { throw 'Wrong worker machine.' }
 $root = (Resolve-Path -LiteralPath $Package).Path
 if ($root -ne (Join-Path $HOME 'FlaUI-Worker') -or ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
     throw 'Use a newly provisioned, unlinked FlaUI-Worker folder under the SSH user profile.'
@@ -38,17 +39,17 @@ $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $exe = Join-Path $root 'Worker\Worker.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Missing worker' }
 $Mode = $Mode.ToLowerInvariant()
-& $exe probe $Mode eugene-gaming $Session
+& $exe probe $Mode $Machine $Session
 if ($LASTEXITCODE) { throw 'Session is disconnected or unavailable. No task registered.' }
 $name = "FlaUI-Fixture-$Session"
 if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) { throw 'Existing task left untouched.' }
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-$action = New-ScheduledTaskAction -Execute $exe -Argument "serve $Mode eugene-gaming $Session $InspectionProcess" -WorkingDirectory $root
+$action = New-ScheduledTaskAction -Execute $exe -Argument "serve $Mode $Machine $Session $InspectionProcess" -WorkingDirectory $root
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
 Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Settings $settings | Out-Null
 Start-ScheduledTask -TaskName $name
 $run = [guid]::NewGuid().ToString('N')
-$line = & $exe call $Mode eugene-gaming $Session status $run
+$line = & $exe call $Mode $Machine $Session status $run
 if ($LASTEXITCODE -or !$line) { throw "Task $name was registered but did not answer. Inspect before use." }
 $reply = $line | ConvertFrom-Json
 if ($reply.Status -cne 'idle' -or $reply.Mode -cne $Mode -or $reply.Session -ne $Session -or

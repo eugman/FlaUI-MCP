@@ -93,8 +93,7 @@ internal static class Connection
         const int userName = 5;
         var owner = ReadText(session, domain) + "\\" + ReadText(session, userName);
         using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
-        return Environment.MachineName.Equals("eugene-gaming", StringComparison.OrdinalIgnoreCase)
-            && Matches(mode, session, Location.ActiveConsole(), Protocol(session), owner, identity.Name);
+        return Matches(mode, session, Location.ActiveConsole(), Protocol(session), owner, identity.Name);
     }
 
     internal static int Probe(string mode, int session)
@@ -102,7 +101,7 @@ internal static class Connection
         RequireActive(session);
         if (!Remote(mode, session) || !Unlocked(session))
         {
-            throw new InvalidOperationException("Wrong machine, session owner or transport");
+            throw new InvalidOperationException("Wrong session owner or transport");
         }
 
         Console.WriteLine($"Active {mode} session {session}");

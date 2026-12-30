@@ -54,7 +54,7 @@ foreach ($log in ($logs | Select-Object -Last 10)) {
         $result.BindingHash -cne $capture.BindingHash -or $capture.ProcessName -cne $ProcessName -or
         (Get-FileHash -LiteralPath $meta).Hash -cne $result.MetadataHash -or
         (Get-FileHash -LiteralPath $image).Hash -cne $result.Hash) { throw "Invalid product evidence $id" }
-    if ($obs.PackageHash -cne $PackageHash.ToUpperInvariant() -or $capture.Machine -cne $Machine -or $capture.Workflow -cne $Workflow -or
+    if ($obs.PackageHash -cne $PackageHash.ToUpperInvariant() -or $capture.Machine -ne $Machine -or $capture.Workflow -cne $Workflow -or
         $capture.PackageHash -cne $PackageHash.ToUpperInvariant() -or $capture.HostHash -cne $HostHash.ToUpperInvariant()) {
         throw "Unexpected machine, workflow or build for $id"
     }

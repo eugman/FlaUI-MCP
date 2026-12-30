@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][ValidateSet('remote','rdp','child')][string]$Mode,
     [Parameter(Mandatory)][ValidateRange(1,65535)][int]$Session,
     [Parameter(Mandatory)][guid]$Run,
+    [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9-]*$')][string]$Machine,
     [Parameter(Mandatory)][string]$EvidenceDirectory,
     [Parameter(Mandatory)][ValidateSet('fixture','inspect')][string]$Operation,
     [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$BindingHash,
@@ -19,6 +20,7 @@ $log = Join-Path $directory ($Run.ToString('N')+'.observation.json')
 [IO.Directory]::CreateDirectory($directory) | Out-Null
 $job = @{Mode=$Mode; Session=$Session; Run=$Run; Operation=$Operation; ChildPackage=$local; EvidenceDirectory=$directory}
 if ($BindingHash) { $job.BindingHash=$BindingHash }
+if ($Machine) { $job.Machine=$Machine }
 $packageHash = (Get-FileHash -LiteralPath (Join-Path $local 'manifest.json')).Hash
 $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $local 'Worker\Worker.exe'),"observe $Run")
 $start.UseShellExecute = $false

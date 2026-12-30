@@ -127,9 +127,10 @@ internal static class Program
                 PipeTransmissionMode.Byte,
                 PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous
             );
-            await pipe.WaitForConnectionAsync();
             try
             {
+                // Throws when a client connects and leaves before the accept.
+                await pipe.WaitForConnectionAsync();
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
                 if (PipePeers.KnownClient(pipe, location))
                 {
