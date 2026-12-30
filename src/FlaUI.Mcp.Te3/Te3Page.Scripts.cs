@@ -175,17 +175,27 @@ public sealed partial class Te3Page
     private async Task<bool> TargetVisible(Target target) =>
         await TargetExists(target) && await IsOnScreen(target) == true;
 
-    private async Task<bool> TargetExists(Target target) =>
-        await Task.Run(() =>
-                query.IsPresent(
-                    handle,
-                    target.Selector,
-                    target.Within,
-                    target.IncludeOwned,
-                    new SearchBudget(3000, TimeSpan.FromSeconds(2))
+    private async Task<bool> TargetExists(Target target)
+    {
+        try
+        {
+            return await Task.Run(() =>
+                    query.IsPresent(
+                        handle,
+                        target.Selector,
+                        target.Within,
+                        target.IncludeOwned,
+                        new SearchBudget(3000, TimeSpan.FromSeconds(2))
+                    )
                 )
-            )
-            .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (ElementNotFoundException)
+        {
+            // IsPresent throws when the target's container is missing; then the target is missing too.
+            return false;
+        }
+    }
 
     public async Task SetProperty(string property, string value)
     {

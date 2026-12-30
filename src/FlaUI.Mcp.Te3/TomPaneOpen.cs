@@ -37,10 +37,12 @@ internal static class TomPaneOpen
         Func<Task<bool>> treeVisible,
         Func<Task<string?>> findTab,
         Func<string, Task> selectTab,
-        Func<Task> reopenPane
+        Func<Task> reopenPane,
+        Func<int, Task>? delay = null
     )
     {
-        if (await treeVisible())
+        // Applying a layout rebuilds the pane and shows its tab before its tree, so wait for the tree itself first.
+        if (await SettlePoll.Until(treeVisible, seen => seen, delay: delay))
         {
             return;
         }
@@ -54,7 +56,7 @@ internal static class TomPaneOpen
             await reopenPane();
         }
 
-        if (!await treeVisible())
+        if (!await SettlePoll.Until(treeVisible, seen => seen, delay: delay))
         {
             throw new InvalidOperationException(
                 "TOM Explorer tree is still hidden after selecting its tab or reopening the pane; inspect before retrying."
