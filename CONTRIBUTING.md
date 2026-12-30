@@ -8,7 +8,7 @@ You need Windows 10 or 11, the .NET 10 SDK (10.0.100 or later; see `global.json`
 pwsh scripts/setup.ps1
 ```
 
-This installs CSharpier, turns on the git hooks and adds the shared core as a fetch-only `core` remote. The pre-commit hook checks formatting; the pre-push hook runs `pwsh scripts/check.ps1`. Hosted Build runs that full offline gate for pull requests and manual dispatches; a push to `main` runs a production Release build. The rules are described in [docs/code-quality.md](docs/code-quality.md).
+This installs CSharpier, turns on the git hooks and adds the shared core as a fetch-only `core` remote. The pre-commit hook checks formatting; the pre-push hook runs `pwsh scripts/check.ps1`. The rules are described in [docs/code-quality.md](docs/code-quality.md).
 
 ## Tests
 
@@ -29,8 +29,4 @@ This installs CSharpier, turns on the git hooks and adds the shared core as a fe
 | Your own recipes, configs and notes | `local/` (gitignored) |
 | The generic server, scripts and analyzer settings | [FlaUI-MCP-Core](https://github.com/eugman/FlaUI-MCP-Core), then `git fetch core; git merge core/main` here |
 
-Files owned by the core are listed in `scripts/core-paths.txt`; the hooks and CI refuse changes to them that didn't come from a core merge.
-
-## Releases
-
-The **Release** workflow runs `scripts/check.ps1` (the same offline gate as a pull request) and then builds x64 ZIPs containing `FlaUI.Mcp.exe` and `FlaUI.Mcp.Te3.exe`; nothing is published when the gate fails. Push a version tag such as `v0.2.0`, or run the workflow by hand with an existing tag name; manual runs create a draft release by default.
+Files owned by the core are listed in `scripts/core-paths.txt`; the hooks refuse changes to them that didn't come from a core merge.

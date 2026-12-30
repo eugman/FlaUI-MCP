@@ -19,8 +19,8 @@ if ($CoreRevision -eq 'core/main' -and (git remote) -notcontains 'core') {
 }
 
 if ($Staged) {
-    # A merge commit is how core changes arrive. Anything extra it slips in is caught on push and in CI,
-    # which compare the whole branch with core/main.
+    # A merge commit is how core changes arrive. Anything extra it slips in is caught on push,
+    # which compares the whole branch with core/main.
     git rev-parse -q --verify MERGE_HEAD *> $null
     if ($LASTEXITCODE -eq 0) { exit 0 }
     # --no-renames: a file moved out of a core folder must count as a change to the core.
